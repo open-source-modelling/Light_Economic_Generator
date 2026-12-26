@@ -36,7 +36,7 @@ cd Light_Economic_Generator
 
 Without git, use Code > Download ZIP on the GitHub page.
 
-2. Install the Python packages. The generator only needs `numpy` and `pandas`. The other packages in `requirements.txt` are for the tests and the validation notebooks. LEG is tested with Python 3.11 to 3.14.
+2. Install the Python packages. The generator only needs `numpy` and `pandas`. The other packages in `requirements.txt` are for the validation report (`matplotlib`), the tests and the validation notebooks. LEG is tested with Python 3.11 to 3.14.
 
 ```
 pip install -r requirements.txt
@@ -51,6 +51,12 @@ python src/main.py
 ```
 
 The scenarios are written to `output/run.csv`, which replaces the file of the previous run. The columns of `Parameters.csv` are described in [Input](#input), and the output file in [Output](#output).
+
+5. To also check the scenarios, add the option `--validate`. It writes a report to `output/validation_report.html`, see [Validation report](#validation-report):
+
+```
+python src/main.py --validate
+```
 
 ## Models
 
@@ -109,6 +115,34 @@ The generator writes all scenarios into `output/run.csv` in the root folder of t
 
 The example input generates 10000 scenarios for each of the 3 rows. The resulting file is about 340 MB.
 
+## Validation report
+
+With the option `--validate`, the generator validates the scenarios after writing them, and saves the results in `output/validation_report.html`. The report is a single file that opens in any browser and can be printed to PDF. The scenarios are the same with and without the option. For the example input, the whole run takes about a minute.
+
+The report reads like a textbook. It starts with the overall result and an overview of all tests, and then explains the symbols once. After that, every test has its own short section with three parts:
+
+1. **Background**: the idea and the formula behind the test.
+2. **Test**: what is calculated, what it is compared with, and the limit.
+3. **Result**: the largest deviation of every run, with a chart where it helps.
+
+| Chapter | What is tested |
+|--|--|
+| Term structure | Published EIOPA spot rates, $P(0,0) = 1$, convergence to the ultimate forward rate, the step size `epsilon`, and the curve that follows from the Vasicek parameters, which differs from the input curve by design. |
+| Without volatility | With $\sigma = 0$, the scenarios and the short rate are equal to the closed form, and bonds that are reinvested at maturity earn the risk-free rate. |
+| Random numbers | Mean, variance, skewness, kurtosis, normal distribution, and independence over time, between scenarios and between runs. |
+| Distribution | Mean, variance, normal distribution and percentiles of the short rate, the discount factor and the index, the mean reversion, and the covariance of the short rate and the discount factor. |
+| Martingale | The average discount factor or discounted index has its expected value at every time step, seen from today and from future dates. For Vasicek, the expected value is the closed-form Vasicek price. For Hull-White and Vasicek, two investment strategies are also tested for every start date: bonds of 1 to 5 years that are reinvested at maturity, and borrowing for $K$ years to invest for $K+1$ years. The last test checks that there are enough scenarios. |
+| Prices | Future prices of zero-coupon bonds, and put options on a 10 year bond (HW, V) or on the equity index (BS), compared to closed formulas. |
+| Output | Number of scenarios and time steps, time grid, missing or negative values, starting value 1, repeated scenarios, a second simulation with the same seed, and `run.csv` read again. |
+
+In the code, every test is one function in `src/validation_tests.py`, in the same order as in the report. The docstring of the function has the same three-part structure, and the report prints its background and test. To add a test, write a function with such a docstring and add it to `CHAPTERS` at the end of the file.
+
+The expected values are calculated separately from the simulation, for example with a numerical integral instead of the closed formula in `integral_variance.py`. Deviations with random noise are measured in standard errors, with a limit of 4.5, as in the notebooks. A correct run can still fail by chance, mainly with few scenarios. If a test fails, repeat the run with another seed and more scenarios: an error in the model fails again. A warning means that the noise is so large that the tests can miss errors.
+
+The strategies come from the repository [Validation_Economic_Stochastic_Generator](https://github.com/open-source-modelling/Validation_Economic_Stochastic_Generator). For comparison, the report also shows whether each run meets the success criteria of that repository, which are fixed limits in bps. They do not change the result of the report, because the noise of a correct run can exceed a fixed limit.
+
+The report needs at least 100 scenarios per run. If the seed of a row is blank, a random seed is chosen and shown in the report. The report does not check whether the parameters fit the market, and it lists what else is not validated.
+
 ## Folder structure
 
 ```
@@ -121,7 +155,10 @@ Light_Economic_Generator/
 │   ├── integral_variance.py              Variance of the integrated short rate (Hull-White and Vasicek)
 │   ├── hull_white.py                     Hull-White short rate
 │   ├── vasicek.py                        Vasicek short rate
-│   └── scenario_table.py                 Output table of one run
+│   ├── scenario_table.py                 Output table of one run
+│   ├── validation_tests.py               Tests of the validation report, one function per test
+│   ├── validation_tools.py               Closed formulas and statistics used by the tests
+│   └── validation_report.py              Charts and HTML page of the validation report
 ├── notebooks/                        Validation notebooks
 │   ├── validation_black_scholes.ipynb
 │   ├── validation_hull_white.ipynb
@@ -136,12 +173,13 @@ Light_Economic_Generator/
 │   ├── test_seed.py
 │   ├── test_input_validation.py
 │   ├── test_main.py
+│   ├── test_validation.py
 │   └── conftest.py                       Shared test fixtures (a copy of the folder data, a non-flat curve)
 ├── data/                             Input files
 │   ├── Parameters.csv                    Run specifications
 │   ├── Param_no_VA.csv                   Smith-Wilson calibration published by EIOPA
 │   └── Curves_no_VA.csv                  Spot rates published by EIOPA
-├── output/                           Generated scenarios (created by the generator, not in git)
+├── output/                           Generated scenarios and validation report (created by the generator, not in git)
 ├── images/                           Logo used in this README
 ├── requirements.txt                  Python packages used by the generator, the tests and the notebooks
 ├── .github/workflows/tests.yml       Runs the unit tests on GitHub Actions
@@ -154,6 +192,8 @@ The script that starts the prototype is `src/main.py`. It reads the input files 
 
 ```python
 import os
+import argparse
+import numpy as np
 import pandas as pd
 from read_input import read_parameters, read_model_input, validate_model_input, REPOSITORY_ROOT
 from term_structure import calculate_zero_coupon_price
@@ -161,11 +201,24 @@ from black_scholes import set_up_black_scholes
 from vasicek import set_up_vasicek
 from hull_white import set_up_hull_white
 
-def main() -> None:
+def main(validate: bool = False) -> None:
+    """
+    Simulates all rows of Parameters.csv and writes the scenarios to output/run.csv.
+
+    Args:
+        validate (bool): if True, the scenarios are also validated and the results are written
+            to output/validation_report.html. The scenarios are the same with and without it.
+    """
     param_raw = read_parameters()
 
     # All runs are checked before the first simulation starts.
     validate_model_input(param_raw)
+    if validate:
+        # Imported here because only the report needs matplotlib
+        from validation_report import write_validation_report
+        from validation_tools import MINIMUM_PATHS
+        if param_raw["NoOfPaths"].min() < MINIMUM_PATHS:
+            raise ValueError(f"The validation report needs at least {MINIMUM_PATHS} scenarios (NoOfPaths) in every row of Parameters.csv")
 
     # The output is written to the folder "output" in the root folder of the repository.
     output_folder = os.path.join(REPOSITORY_ROOT, "output")
@@ -177,10 +230,15 @@ def main() -> None:
         raise PermissionError(f"Cannot write to {output_file}. Close the file if it is open in another program (Ex. Excel)") from None
 
     runs = []
+    model_inputs = []
 
     for run_id in param_raw.index:
         print(f"Simulating run {run_id} ...")
         [modeling_parameters, curve_parameters] = read_model_input(run_id)
+        if validate and modeling_parameters["seed"] is None:
+            # The validation repeats the simulation, so a blank seed is replaced by a random one
+            modeling_parameters["seed"] = int(np.random.default_rng().integers(2**31))
+        model_inputs.append([modeling_parameters, curve_parameters])
     
         zero_coupon_price = lambda t: calculate_zero_coupon_price(t, curve_parameters["target_maturities"], curve_parameters["calibration_vector"], curve_parameters["ultimate_forward_rate"], curve_parameters["convergence_speed"] )
         if modeling_parameters["run_type"] == "HW":
@@ -195,12 +253,18 @@ def main() -> None:
         runs.append(run)
 
     print("Writing the output file ...")
-    pd.concat(runs).to_csv(output_file)
+    scenarios = pd.concat(runs)
+    scenarios.to_csv(output_file)
     print(f"Finished. The scenarios are in {output_file}")
+
+    if validate:
+        write_validation_report(param_raw, model_inputs, scenarios, output_file, os.path.join(output_folder, "validation_report.html"))
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Generates economic scenarios for all rows of data/Parameters.csv")
+    parser.add_argument("--validate", action="store_true", help="also write a validation report to output/validation_report.html")
+    main(validate=parser.parse_args().validate)
 ```
 
 ## Tests and validation
@@ -215,6 +279,7 @@ The unit tests are in the folder `unit_tests`:
  - `test_small_mean_reversion.py` contains the unit tests for the Hull-White and Vasicek discount factors with a mean reversion speed close to 0: their mean and the variance of their logarithm.
  - `test_seed.py` contains the unit tests for the seed of the random number generator, for all three models and for reading the seed from `Parameters.csv`.
  - `test_input_validation.py` contains the unit tests for reading `Parameters.csv` and its checks before the first simulation, and for the check of the output type.
+ - `test_validation.py` contains the unit tests for the validation report: correct scenarios pass, scenarios with a deliberate error (for example a volatility 5% too high or a drift 1 bp too high) fail, and the report does not change the scenarios.
  - `test_main.py` runs the whole generator with a small number of scenarios and checks that the output file contains all runs. It also checks that an output file that cannot be written gives an error before the first simulation.
 
 Besides a flat curve, the tests use a non-flat curve with closed-form forward rates (Nelson-Siegel, defined in `conftest.py`). On a flat curve, the forward rate is equal to the spot rate and its derivative is 0, which would hide errors in both.
