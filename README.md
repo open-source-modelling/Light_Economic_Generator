@@ -64,7 +64,7 @@ Each row of `data/Parameters.csv` specifies one run. The input files it refers t
 | `T` | Time horizon in years. | All |
 | `a` | Mean reversion speed. | HW |
 | `sigma` | Volatility. | All |
-| `epsilon` | Step size for the finite difference approximation of the instantaneous forward rate. | HW, V |
+| `epsilon` | Step size for the finite difference approximation of the instantaneous forward rate. Must be between 0.000001 and 0.1. | HW, V |
 | `Country` | EIOPA curve to use. Must match a column name in the curve files. | All |
 | `selected_param_file` | Smith-Wilson calibration published by EIOPA (observed maturities, calibration vector, UFR, alpha). | All |
 | `selected_curves_file` | Spot rates published by EIOPA. | All |

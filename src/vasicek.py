@@ -78,9 +78,10 @@ def calculate_vasicek_paths(num_paths: int, num_steps: int, end_time: int, funct
     if tolerance <= 0:
         raise ValueError("Tolerance epsilon must be positive")
 
-    # Initial instantaneous forward rate at time t-> 0 (also spot rate at time 0).
-    # r(0) = f(0,0) = - partial derivative of log(P_mkt(0, tolerance) w.r.t tolerance)
-    r0 = calculate_instantaneous_forward_rate(tolerance, function_zero_coupon_price, tolerance)
+    # Initial instantaneous forward rate at time 0 (also spot rate at time 0).
+    # r(0) = f(0,0) = - partial derivative of log(P_mkt(0, t)) w.r.t. t at t = 0. The centered
+    # finite difference uses the prices at -tolerance and +tolerance.
+    r0 = calculate_instantaneous_forward_rate(0.0, function_zero_coupon_price, tolerance)
 
     # Generate two independent sources of random noise. The first drives the short 
     # rate, the second the part of its integral that is independent of the short rate.

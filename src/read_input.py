@@ -97,7 +97,7 @@ def validate_model_input(param_raw: pd.DataFrame) -> None:
                        ("a", ["HW"], "positive", lambda x: x > 0),
                        ("mu", ["V"], "a number", lambda x: True),
                        ("gamma", ["V"], "positive", lambda x: x > 0),
-                       ("epsilon", ["HW", "V"], "positive", lambda x: x > 0),
+                       ("epsilon", ["HW", "V"], "between 0.000001 and 0.1", lambda x: 1e-6 <= x <= 0.1),
                        ("seed", None, "blank or a whole number of at least 0", lambda x: x >= 0 and x.is_integer())]
 
     errors = []
