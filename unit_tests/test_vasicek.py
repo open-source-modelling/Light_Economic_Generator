@@ -72,8 +72,9 @@ def test_set_up_vasicek_output(zero_coupon_bond_prices, curve_type, output):
     scenarios = set_up_vasicek(33, modeling_parameters, zero_coupon_bond_prices)
     np.random.seed(0)
     expected = calculate_vasicek_paths(50, 12, 1, zero_coupon_bond_prices, MU, SIGMA, GAMMA, TOLERANCE)
-    assert scenarios.index.names == ["Run", "Scenario_number"]
+    assert scenarios.index.names == ["Run", "Type", "Scenario_number"]
     assert set(scenarios.index.get_level_values("Run")) == {"V-33"}
+    assert set(scenarios.index.get_level_values("Type")) == {curve_type}
     assert np.allclose(scenarios.columns.values.astype(float), expected["time"])
     assert np.allclose(scenarios.values, expected[output])
 

@@ -25,6 +25,33 @@ The purpose of this repository is to create an open-source stochastic economic s
 
 LEG is a prototype. The term structure and all three models have unit tests, and all three models have a validation notebook.
 
+## Getting started
+
+1. Download the repository and go to its root folder:
+
+```
+git clone https://github.com/open-source-modelling/Light_Economic_Generator.git
+cd Light_Economic_Generator
+```
+
+Without git, use Code > Download ZIP on the GitHub page.
+
+2. Install the Python packages. The generator only needs `numpy` and `pandas`. The other packages in `requirements.txt` are for the tests and the validation notebooks. LEG is tested with Python 3.11 to 3.14.
+
+```
+pip install -r requirements.txt
+```
+
+3. For a quick first run, set `NoOfPaths` to 100 in every row of `data/Parameters.csv`. The output file is then about 3 MB, instead of about 340 MB with the 10000 scenarios of the example input.
+
+4. Run the generator:
+
+```
+python src/main.py
+```
+
+The scenarios are written to `output/run.csv`, which replaces the file of the previous run. The columns of `Parameters.csv` are described in [Input](#input), and the output file in [Output](#output).
+
 ## Models
 
 LEG supports 3 models. All of them use the EIOPA risk-free term structure, calculated with the Smith-Wilson algorithm, as input.
@@ -63,7 +90,7 @@ Each row of `data/Parameters.csv` specifies one run. The input files it refers t
 | `NoOfSteps` | Number of time steps (Ex. 600 monthly steps for 50 years). | All |
 | `T` | Time horizon in years. | All |
 | `a` | Mean reversion speed. | HW |
-| `sigma` | Volatility. | All |
+| `sigma` | Volatility per year, as a decimal number. For HW and V, the volatility of the short rate, between 0 and 0.1 (Ex. 0.01 for 1%). For BS, the volatility of the equity index, between 0 and 1 (Ex. 0.2 for 20%). | All |
 | `epsilon` | Step size for the finite difference approximation of the instantaneous forward rate. Must be between 0.000001 and 0.1. For HW, it only affects the short rate, which is not part of the output. | HW, V |
 | `Country` | EIOPA curve to use. Must match a column name in the curve files. | All |
 | `selected_param_file` | Smith-Wilson calibration published by EIOPA (observed maturities, calibration vector, UFR, alpha). | All |
@@ -78,7 +105,7 @@ Before the first simulation starts, the generator checks every row of `Parameter
 
 ## Output
 
-The generator writes all scenarios into `output/run.csv` in the root folder of the repository, with the runs appended one below the other. Each row is one scenario, indexed by `Run` (model code and calibration id, Ex. `HW-11`) and `Scenario_number`. The columns are the time points in years, from 0 to T in steps of T/NoOfSteps. If every row has a seed, running the generator again with the same input gives the same file.
+The generator writes all scenarios into `output/run.csv` in the root folder of the repository, with the runs appended one below the other. Each row is one scenario, indexed by `Run` (model code and calibration id, Ex. `HW-11`), `Type` (`I` for index or `D` for discount factor, see [Output types](#output-types)) and `Scenario_number`. The columns are the time points in years, from 0 to T in steps of T/NoOfSteps. If every row has a seed, running the generator again with the same input gives the same file.
 
 The example input generates 10000 scenarios for each of the 3 rows. The resulting file is about 340 MB.
 
@@ -121,23 +148,9 @@ Light_Economic_Generator/
 └── pytest.ini                        Test configuration (tests in unit_tests, code in src)
 ```
 
-## Getting started
+## Main script
 
-LEG requires Python with `numpy` and `pandas`. The validation notebooks also require `matplotlib` and Jupyter, and the tests require `pytest`. All of them are listed in `requirements.txt` and can be installed with:
-
-```
-pip install -r requirements.txt
-```
-
-Run the generator from the root folder of the repository with:
-
-```
-python src/main.py
-```
-
-The input files are read from the folder `data` and the output is written to the folder `output`. Both paths are relative to the root folder of the repository, so the script can also be started from any other folder.
-
-The script that starts the prototype is (`src/main.py`):
+The script that starts the prototype is `src/main.py`. It reads the input files from the folder `data` and writes the output to the folder `output`. Both paths are relative to the root folder of the repository, so the script can also be started from any other folder.
 
 ```python
 import os
@@ -153,6 +166,15 @@ def main() -> None:
 
     # All runs are checked before the first simulation starts.
     validate_model_input(param_raw)
+
+    # The output is written to the folder "output" in the root folder of the repository.
+    output_folder = os.path.join(REPOSITORY_ROOT, "output")
+    os.makedirs(output_folder, exist_ok=True)
+    output_file = os.path.join(output_folder, "run.csv")
+    try:
+        open(output_file, "a").close() # Checks that the file can be written, without changing it
+    except PermissionError:
+        raise PermissionError(f"Cannot write to {output_file}. Close the file if it is open in another program (Ex. Excel)") from None
 
     runs = []
 
@@ -172,10 +194,6 @@ def main() -> None:
 
         runs.append(run)
 
-    # The output is written to the folder "output" in the root folder of the repository.
-    output_folder = os.path.join(REPOSITORY_ROOT, "output")
-    os.makedirs(output_folder, exist_ok=True)
-    output_file = os.path.join(output_folder, "run.csv")
     print("Writing the output file ...")
     pd.concat(runs).to_csv(output_file)
     print(f"Finished. The scenarios are in {output_file}")
@@ -197,7 +215,7 @@ The unit tests are in the folder `unit_tests`:
  - `test_small_mean_reversion.py` contains the unit tests for the Hull-White and Vasicek discount factors with a mean reversion speed close to 0: their mean and the variance of their logarithm.
  - `test_seed.py` contains the unit tests for the seed of the random number generator, for all three models and for reading the seed from `Parameters.csv`.
  - `test_input_validation.py` contains the unit tests for reading `Parameters.csv` and its checks before the first simulation, and for the check of the output type.
- - `test_main.py` runs the whole generator with a small number of scenarios and checks that the output file contains all runs.
+ - `test_main.py` runs the whole generator with a small number of scenarios and checks that the output file contains all runs. It also checks that an output file that cannot be written gives an error before the first simulation.
 
 Besides a flat curve, the tests use a non-flat curve with closed-form forward rates (Nelson-Siegel, defined in `conftest.py`). On a flat curve, the forward rate is equal to the spot rate and its derivative is 0, which would hide errors in both.
 

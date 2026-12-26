@@ -1,3 +1,4 @@
+import pytest
 import pandas as pd
 import main
 
@@ -11,7 +12,15 @@ def test_main_writes_all_runs(data_folder, tmp_path, monkeypatch):
 
     main.main()
 
-    output = pd.read_csv(tmp_path / "output" / "run.csv", index_col=[0, 1])
+    output = pd.read_csv(tmp_path / "output" / "run.csv", index_col=[0, 1, 2])
     assert output.shape == (30, 13)
-    assert list(output.index.unique("Run")) == ["HW-11", "BS-22", "V-33"]
+    assert list(output.index.droplevel("Scenario_number").unique()) == [("HW-11", "I"), ("BS-22", "I"), ("V-33", "D")]
     assert output.notna().all().all()
+
+def test_output_file_is_checked_before_simulation(data_folder, tmp_path, monkeypatch):
+    # A folder with the name of the output file cannot be written to, like a file open in Excel
+    (tmp_path / "output" / "run.csv").mkdir(parents=True)
+    monkeypatch.setattr(main, "REPOSITORY_ROOT", str(tmp_path))
+    monkeypatch.setattr(main, "read_model_input", lambda run_id: pytest.fail("A run was started before the check"))
+    with pytest.raises(PermissionError, match="Cannot write to"):
+        main.main()
