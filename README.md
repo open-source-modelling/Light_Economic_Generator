@@ -92,7 +92,7 @@ Each row of `data/Parameters.csv` specifies one run. The input files it refers t
 | `a` | Mean reversion speed. | HW |
 | `sigma` | Volatility per year, as a decimal number. For HW and V, the volatility of the short rate, between 0 and 0.1 (Ex. 0.01 for 1%). For BS, the volatility of the equity index, between 0 and 1 (Ex. 0.2 for 20%). | All |
 | `epsilon` | Step size for the finite difference approximation of the instantaneous forward rate. Must be between 0.000001 and 0.1. For HW, it only affects the short rate, which is not part of the output. | HW, V |
-| `Country` | EIOPA curve to use. Must match a column name in the curve files. | All |
+| `Country` | EIOPA curve to use. Must match a column name in the curve files. See the [appendix](#appendix-countries-and-other-eiopa-data) for the available countries. | All |
 | `selected_param_file` | Smith-Wilson calibration published by EIOPA (observed maturities, calibration vector, UFR, alpha). | All |
 | `selected_curves_file` | Spot rates published by EIOPA. | All |
 | `mu` | Long-term mean of the short rate. | V |
@@ -238,3 +238,37 @@ The notebooks:
  - `validation_black_scholes.ipynb` validates the Black-Scholes model: the term structure against the EIOPA published curve, deterministic checks, a martingale test and the distribution of the log return.
  - `validation_hull_white.ipynb` validates the Hull-White model: the term structure against the EIOPA published curve, deterministic checks, a martingale test, the distribution of the short rate and closed-form prices of bonds and bond options.
  - `validation_vasicek.ipynb` validates the Vasicek model: the term structure against the EIOPA published curve, deterministic checks, closed-form bond prices, the distribution of the short rate and closed-form prices of future bonds and bond options. It also shows how far the Vasicek bond prices are from the input curve.
+
+## Appendix: Countries and other EIOPA data
+
+The example files contain these curves: Euro, Austria, Belgium, Bulgaria, Croatia, Cyprus, Czech Republic, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Iceland, Ireland, Italy, Latvia, Liechtenstein, Lithuania, Luxembourg, Malta, Netherlands, Norway, Poland, Portugal, Romania, Russia, Slovakia, Slovenia, Spain, Sweden, Switzerland, United Kingdom, Australia, Brazil, Canada, Chile, China, Colombia, Hong Kong, India, Japan, Malaysia, Mexico, New Zealand, Singapore, South Africa, South Korea, Taiwan, Thailand, Turkey, United States.
+
+To use another date, download the monthly release from the [EIOPA website](https://www.eiopa.europa.eu/tools-and-data/risk-free-interest-rate-term-structures_en). Two of its Excel files are needed, `..._Term_Structures.xlsx` and `..._Qb_SW.xlsx`. Prepare two csv files in the folder `data`. They only need the countries that you use, for example Slovenia:
+
+1. The curves file has the maturities 1 to 150 and the spot rates from the sheet `RFR_spot_no_VA`:
+
+```
+Country,Slovenia
+1,0.02592
+2,0.02607
+...
+```
+
+2. The parameter file starts with the six rows `Coupon_freq` to `CRA` from the same sheet, in this order. Below them are the maturities and the calibration vector from the sheet `SW_Qb_no_VA`, where the country code (Ex. `SI`) is above the calibration vector and the maturities are one column to the left:
+
+```
+Country,Slovenia_Maturities,Slovenia_Values
+Coupon_freq,,1
+LLP,,20
+Convergence,,40
+UFR,,3.3
+alpha,,0.073103
+CRA,,10
+1,1,2.0714969213274843
+2,2,0.3994243090634788
+...
+```
+
+3. Enter the two file names and the country in `Parameters.csv`.
+
+For curves with the volatility adjustment, use the sheets `RFR_spot_with_VA` and `SW_Qb_with_VA`. In Excel, set the number format to General before saving as csv, because Excel saves the numbers as they are displayed.
