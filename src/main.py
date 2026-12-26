@@ -1,13 +1,13 @@
 import os
 import pandas as pd
-from read_input import read_model_input, validate_model_input, REPOSITORY_ROOT, DATA_FOLDER
+from read_input import read_parameters, read_model_input, validate_model_input, REPOSITORY_ROOT
 from term_structure import calculate_zero_coupon_price
 from black_scholes import set_up_black_scholes
 from vasicek import set_up_vasicek
 from hull_white import set_up_hull_white
 
 def main() -> None:
-    param_raw = pd.read_csv(os.path.join(DATA_FOLDER, "Parameters.csv"), sep=',', index_col=0)
+    param_raw = read_parameters()
 
     # All runs are checked before the first simulation starts.
     validate_model_input(param_raw)
@@ -15,6 +15,7 @@ def main() -> None:
     runs = []
 
     for run_id in param_raw.index:
+        print(f"Simulating run {run_id} ...")
         [modeling_parameters, curve_parameters] = read_model_input(run_id)
     
         zero_coupon_price = lambda t: calculate_zero_coupon_price(t, curve_parameters["target_maturities"], curve_parameters["calibration_vector"], curve_parameters["ultimate_forward_rate"], curve_parameters["convergence_speed"] )
@@ -32,7 +33,10 @@ def main() -> None:
     # The output is written to the folder "output" in the root folder of the repository.
     output_folder = os.path.join(REPOSITORY_ROOT, "output")
     os.makedirs(output_folder, exist_ok=True)
-    pd.concat(runs).to_csv(os.path.join(output_folder, "run.csv"))
+    output_file = os.path.join(output_folder, "run.csv")
+    print("Writing the output file ...")
+    pd.concat(runs).to_csv(output_file)
+    print(f"Finished. The scenarios are in {output_file}")
 
 
 if __name__ == "__main__":

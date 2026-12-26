@@ -1,3 +1,4 @@
+import io
 import os
 import difflib
 import warnings
@@ -10,9 +11,18 @@ REPOSITORY_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # The input files (Parameters.csv and the files it refers to) are stored in the folder "data".
 DATA_FOLDER = os.path.join(REPOSITORY_ROOT, "data")
 
+def read_parameters() -> pd.DataFrame:
+    # Reads Parameters.csv without the empty rows that Excel can leave at the bottom
+    with open(os.path.join(DATA_FOLDER, "Parameters.csv"), encoding="utf-8-sig") as file:
+        lines = [line for line in file if line.strip(" ,;\n")]
+    if lines and ";" in lines[0]:
+        raise ValueError("Parameters.csv is separated by semicolons. Save it with commas between the columns "
+                         "and a point as the decimal separator (Ex. 0.05)")
+    return pd.read_csv(io.StringIO("".join(lines)), index_col=0)
+
 def read_model_input(asset_id: int)->list:
 
-    param_raw = pd.read_csv(os.path.join(DATA_FOLDER, "Parameters.csv"), sep=',', index_col=0)
+    param_raw = read_parameters()
 
     selected_param_file = param_raw["selected_param_file"][asset_id]
     selected_curves_file = param_raw["selected_curves_file"][asset_id]

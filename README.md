@@ -72,6 +72,8 @@ Each row of `data/Parameters.csv` specifies one run. The input files it refers t
 | `gamma` | Mean reversion speed. | V |
 | `seed` | Seed of the random number generator. The same seed gives the same scenarios in every run. If blank, the scenarios are different in every run. Give each row its own seed: rows with the same seed and the same number of paths and steps use the same random numbers. | All |
 
+`Parameters.csv` must have commas between the columns and a point as the decimal separator. A file with semicolons, as Excel saves it under many European regional settings, gives an error. Empty rows are ignored.
+
 Before the first simulation starts, the generator checks every row of `Parameters.csv` and stops with a single error that lists all the problems found, for example an unknown model or output type, a parameter outside its valid range, a missing input file or a country that is not in the input files. Only the parameters used by the model of a row are checked (column "Used by"). All rows must have the same `T` and `NoOfSteps`, because they are written into one table. Rows with the same seed give a warning.
 
 ## Output
@@ -140,14 +142,14 @@ The script that starts the prototype is (`src/main.py`):
 ```python
 import os
 import pandas as pd
-from read_input import read_model_input, validate_model_input, REPOSITORY_ROOT, DATA_FOLDER
+from read_input import read_parameters, read_model_input, validate_model_input, REPOSITORY_ROOT
 from term_structure import calculate_zero_coupon_price
 from black_scholes import set_up_black_scholes
 from vasicek import set_up_vasicek
 from hull_white import set_up_hull_white
 
 def main() -> None:
-    param_raw = pd.read_csv(os.path.join(DATA_FOLDER, "Parameters.csv"), sep=',', index_col=0)
+    param_raw = read_parameters()
 
     # All runs are checked before the first simulation starts.
     validate_model_input(param_raw)
@@ -155,6 +157,7 @@ def main() -> None:
     runs = []
 
     for run_id in param_raw.index:
+        print(f"Simulating run {run_id} ...")
         [modeling_parameters, curve_parameters] = read_model_input(run_id)
     
         zero_coupon_price = lambda t: calculate_zero_coupon_price(t, curve_parameters["target_maturities"], curve_parameters["calibration_vector"], curve_parameters["ultimate_forward_rate"], curve_parameters["convergence_speed"] )
@@ -172,7 +175,10 @@ def main() -> None:
     # The output is written to the folder "output" in the root folder of the repository.
     output_folder = os.path.join(REPOSITORY_ROOT, "output")
     os.makedirs(output_folder, exist_ok=True)
-    pd.concat(runs).to_csv(os.path.join(output_folder, "run.csv"))
+    output_file = os.path.join(output_folder, "run.csv")
+    print("Writing the output file ...")
+    pd.concat(runs).to_csv(output_file)
+    print(f"Finished. The scenarios are in {output_file}")
 
 
 if __name__ == "__main__":
@@ -190,7 +196,7 @@ The unit tests are in the folder `unit_tests`:
  - `test_integral_variance.py` contains the unit tests for the variance of the integrated short rate, used by the Hull-White and Vasicek models, compared to the exact value for small and large mean reversion.
  - `test_small_mean_reversion.py` contains the unit tests for the Hull-White and Vasicek discount factors with a mean reversion speed close to 0: their mean and the variance of their logarithm.
  - `test_seed.py` contains the unit tests for the seed of the random number generator, for all three models and for reading the seed from `Parameters.csv`.
- - `test_input_validation.py` contains the unit tests for the checks of `Parameters.csv` before the first simulation, and for the check of the output type.
+ - `test_input_validation.py` contains the unit tests for reading `Parameters.csv` and its checks before the first simulation, and for the check of the output type.
  - `test_main.py` runs the whole generator with a small number of scenarios and checks that the output file contains all runs.
 
 Besides a flat curve, the tests use a non-flat curve with closed-form forward rates (Nelson-Siegel, defined in `conftest.py`). On a flat curve, the forward rate is equal to the spot rate and its derivative is 0, which would hide errors in both.

@@ -69,6 +69,20 @@ def test_read_model_input_converts_whole_numbers(data_folder):
     assert isinstance(modeling_parameters["num_paths"], int)
     assert isinstance(modeling_parameters["num_steps"], int)
 
+def test_empty_rows_are_ignored(data_folder):
+    # Excel can leave empty rows at the bottom of the file
+    expected = read_input.read_parameters()
+    with open(data_folder / "Parameters.csv", "a") as file:
+        file.write("," * 14 + "\n" + "," * 14 + "\n")
+    pd.testing.assert_frame_equal(read_input.read_parameters(), expected)
+
+def test_semicolon_separated_file(data_folder):
+    # Excel saves a csv file with semicolons under many European regional settings
+    path = data_folder / "Parameters.csv"
+    path.write_text(path.read_text().replace(",", ";"))
+    with pytest.raises(ValueError, match="Parameters.csv is separated by semicolons"):
+        read_input.read_parameters()
+
 def test_blank_seed_is_valid(parameters):
     parameters.loc[11, "seed"] = np.nan
     validate_model_input(parameters)

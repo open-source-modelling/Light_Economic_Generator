@@ -7,7 +7,6 @@ def test_main_writes_all_runs(data_folder, tmp_path, monkeypatch):
     parameters["NoOfPaths"] = 10
     parameters["NoOfSteps"] = 12
     parameters.to_csv(data_folder / "Parameters.csv")
-    monkeypatch.setattr(main, "DATA_FOLDER", str(data_folder))
     monkeypatch.setattr(main, "REPOSITORY_ROOT", str(tmp_path))
 
     main.main()
