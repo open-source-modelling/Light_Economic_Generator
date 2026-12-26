@@ -91,7 +91,8 @@ Light_Economic_Generator/
 │   ├── black_scholes.py                  Black-Scholes equity index
 │   ├── integral_variance.py              Variance of the integrated short rate (Hull-White and Vasicek)
 │   ├── hull_white.py                     Hull-White short rate
-│   └── vasicek.py                        Vasicek short rate
+│   ├── vasicek.py                        Vasicek short rate
+│   └── scenario_table.py                 Output table of one run
 ├── notebooks/                        Validation notebooks
 │   ├── validation_black_scholes.ipynb
 │   ├── validation_hull_white.ipynb
@@ -174,7 +175,7 @@ combined_run.to_csv(os.path.join(output_folder, "run.csv"))
 
 The unit tests are in the folder `unit_tests`:
 
- - `test_term_structure.py` contains the unit tests for the term structure: the spot rates of every curve in the EIOPA files compared to the published spot rates (Test 1 of the validation notebooks), and the instantaneous forward rate.
+ - `test_term_structure.py` contains the unit tests for the term structure: the spot rates of every curve in the EIOPA files compared to the published spot rates (Test 1 of the validation notebooks), the prices for a list and a single maturity, and the instantaneous forward rate.
  - `test_hull_white.py` contains the unit tests for the Hull-White parameter $\theta(t)$ and the Hull-White simulation, including the mean of the short rate and input validation.
  - `test_vasicek.py` contains the unit tests for the Vasicek simulation: the output structure, the initial short rate, deterministic checks, the distribution of the short rate, closed-form prices of bonds and bond options, and input validation.
  - `test_black_scholes.py` contains the unit tests for the Black-Scholes simulation: input validation, the index without volatility, a martingale test of the discounted index, and the variance of the log index.

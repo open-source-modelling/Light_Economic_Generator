@@ -51,8 +51,8 @@ def smith_wilson_extrapolate_yield_curve(target_maturities: ndarray, observed_ma
     h = smith_wilson_heart(target_maturities, observed_maturities, convergence_speed) 
     
     # Discount pricing function for targeted maturities from paragraph 147
-    p = np.exp(-np.log(1 + ultimate_forward_rate) * target_maturities) + np.diag(np.exp(-np.log(1 + ultimate_forward_rate) 
-                                                     * target_maturities)) @ h @ calibration_vector 
+    ufr_discount = np.exp(-np.log(1 + ultimate_forward_rate) * target_maturities)
+    p = ufr_discount * (1 + h @ calibration_vector)
     
     # Replace zero maturities with time "epsilon" to avoid division by zero error.
     # Works on a copy so the caller's array is not modified.
@@ -103,12 +103,9 @@ def calculate_zero_coupon_price(maturity, target_maturities, calibration_vector,
     Implemented by Gregor Fabjan from Open-Source Modelling on 29/07/2023
     """
 
-    if isinstance(maturity, np.ndarray): # If the input is a numpy array
-        y0t = smith_wilson_extrapolate_yield_curve(np.transpose(maturity), target_maturities, calibration_vector, ultimate_forward_rate, tolerance)
-        price = (1 + y0t) ** (-np.transpose(maturity))
-    else:# If the input is a single maturity given as a number
-        y0t = smith_wilson_extrapolate_yield_curve(np.transpose([maturity]), target_maturities, calibration_vector, ultimate_forward_rate, tolerance)
-        price = (1 + y0t) ** (-np.array([maturity]))
+    maturity = np.atleast_1d(maturity) # A number or a list becomes an array
+    y0t = smith_wilson_extrapolate_yield_curve(maturity, target_maturities, calibration_vector, ultimate_forward_rate, tolerance)
+    price = (1 + y0t) ** (-maturity)
     return price
 
 def calculate_instantaneous_forward_rate(time: float, function_zero_coupon_price: callable, tolerance: float)->float:

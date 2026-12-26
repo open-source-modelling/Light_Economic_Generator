@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from scenario_table import build_scenario_table
 
 def calculate_black_scholes_paths(num_paths: int, num_steps: int, end_time: int, function_zero_coupon_price: callable, volatility: float, rng: int | np.random.Generator | None = None) -> dict:
     """
@@ -82,70 +83,16 @@ def calculate_black_scholes_paths(num_paths: int, num_steps: int, end_time: int,
     return paths
 
 
-def black_scholes_main_calculation(num_paths: int, num_steps: int, end_time: int, volatility: float, function_zero_coupon_price: callable, rng: int | np.random.Generator | None = None) -> list:
-    """
-    Simulates the Black-Scholes equity index and calculates the average
-    discounted index, which should be equal to 1 at every time step.
+def set_up_black_scholes(asset_id: int, modeling_parameters: dict, zero_coupon_price: callable) -> pd.DataFrame:
+    output_type = modeling_parameters["curve_type"]
+    if output_type not in ["I", "D"]:
+        raise ValueError(f"Output type must be I (index) or D (discount factor), not {output_type!r}")
 
-    Args:
-        num_paths (int): number of Monte Carlo simulation paths.
-        num_steps (int): number of time steps per path.
-        end_time (float): end of the modelling window (in years).
-            (Ex. a modelling window of 50 years means T=50).
-        volatility (float): volatility parameter sigma of the Black-Scholes model.
-        function_zero_coupon_price (function): function that calculates the price of a
-            zero coupon bond issued at time 0 that matures at time t, with a
-            notional amount 1 and discounted using the assumed term structure.
-        rng (int, Generator or None): seed or numpy random number generator. If None,
-            the global numpy random state is used (set with np.random.seed).
-
-    Returns:
-        t : time increments.
-        P : average of the discounted index paths (martingale test, should be 1).
-        implied_term_structure : term structure provided as input into the BS simulation.
-        M : discount factors.
-        I : equity index paths.
-
-    Implemented by Gregor Fabjan from Open-Source Modelling on 13/04/2024.
-    """
-
-    paths = calculate_black_scholes_paths(num_paths, num_steps, end_time, function_zero_coupon_price, volatility, rng)
-    M = paths["M"]
-    t = paths["time"]
-    I = paths["I"]
-    implied_term_structure = function_zero_coupon_price(t)
-    P = np.mean(M * I, axis=0)
-
-    return [t, P, implied_term_structure, M, I]
-
-
-def set_up_black_scholes(asset_id: int, modeling_parameters: dict, zero_coupon_price: callable)->pd.DataFrame:
-
-
-    num_paths = modeling_parameters["num_paths"]  # Number of stochastic scenarios
-    num_steps = modeling_parameters["num_steps"]  # Number of equidistand discrete modelling points (50*12 = 600)
-    end_time = modeling_parameters["end_time"]    # Time horizon in years (A time horizon of 50 years; T=50)
-    sigma = modeling_parameters["sigma"]          # Black-Scholes volatility parameter sigma
-    type = modeling_parameters["curve_type"]
-    seed = modeling_parameters.get("seed")        # Seed of the random number generator (None: different scenarios in every run)
-    if type not in ["I", "D"]:
-        raise ValueError(f"Output type must be I (index) or D (discount factor), not {type!r}")
-
-    # Final comparison
-    [t, P, implied_term_structure, M, I] = black_scholes_main_calculation(num_paths, num_steps, end_time, sigma, zero_coupon_price, seed)
-
-    run_name = "BS-"+str(asset_id)
-
-    if type=="I":
-        outTmp = I
-    else:
-        outTmp = M
-
-    multi_index_list = []
-    for scenario in list(range(0,num_paths)):
-        multi_index_list.append((run_name,scenario))
-
-    multi_index = pd.MultiIndex.from_tuples(multi_index_list, names=('Run', 'Scenario_number'))
-    scenarios = pd.DataFrame(data = outTmp, columns=t, index=multi_index)
-
-    return scenarios
+    paths = calculate_black_scholes_paths(
+        num_paths=modeling_parameters["num_paths"],
+        num_steps=modeling_parameters["num_steps"],
+        end_time=modeling_parameters["end_time"],
+        function_zero_coupon_price=zero_coupon_price,
+        volatility=modeling_parameters["sigma"],
+        rng=modeling_parameters.get("seed"))
+    return build_scenario_table(f"BS-{asset_id}", paths, output_type)

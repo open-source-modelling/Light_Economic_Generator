@@ -35,6 +35,17 @@ def test_forward_rate_on_non_flat_curve(non_flat_curve):
     forward_rate = calculate_instantaneous_forward_rate(t, non_flat_curve["price"], 0.001)
     assert np.max(np.abs(forward_rate - non_flat_curve["forward"](t))) < 1e-8
 
+def test_zero_coupon_price_accepts_list_and_number():
+    # The example of the docstring: a list gives the same prices as an array, and a number the
+    # price of a single maturity
+    observed_maturities = np.array([1, 2, 3, 5, 7, 10, 15, 20, 30])
+    calibration_vector = np.array([0.02474805, 0.02763133, 0.02926931, 0.0302894, 0.03061605,
+                                   0.03068016, 0.03038397, 0.02999401, 0.02926168])
+    curve = (observed_maturities, calibration_vector, 0.042, 0.05)
+    expected = calculate_zero_coupon_price(np.array([1, 3, 5, 10]), *curve)
+    np.testing.assert_allclose(calculate_zero_coupon_price([1, 3, 5, 10], *curve), expected, rtol=1e-12)
+    np.testing.assert_allclose(calculate_zero_coupon_price(5, *curve), expected[2:3], rtol=1e-12)
+
 # Test 1 of the validation notebooks: the term structure used by the generator reproduces
 # the spot rates published by EIOPA, for every curve in the EIOPA files of Parameters.csv
 
