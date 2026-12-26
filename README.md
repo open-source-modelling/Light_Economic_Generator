@@ -114,13 +114,18 @@ Light_Economic_Generator/
 │   └── Curves_no_VA.csv                  Spot rates published by EIOPA
 ├── output/                           Generated scenarios (created by the generator, not in git)
 ├── images/                           Logo used in this README
+├── requirements.txt                  Python packages used by the generator, the tests and the notebooks
 ├── .github/workflows/tests.yml       Runs the unit tests on GitHub Actions
 └── pytest.ini                        Test configuration (tests in unit_tests, code in src)
 ```
 
 ## Getting started
 
-LEG requires Python with `numpy` and `pandas`. The validation notebooks also require `matplotlib` and Jupyter, and the tests require `pytest`.
+LEG requires Python with `numpy` and `pandas`. The validation notebooks also require `matplotlib` and Jupyter, and the tests require `pytest`. All of them are listed in `requirements.txt` and can be installed with:
+
+```
+pip install -r requirements.txt
+```
 
 Run the generator from the root folder of the repository with:
 

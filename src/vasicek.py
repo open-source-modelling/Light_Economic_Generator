@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from scenario_table import build_scenario_table
 from integral_variance import calculate_integral_variance
-from term_structure import calculate_instantaneous_forward_rate, calculate_zero_coupon_price
+from term_structure import calculate_instantaneous_forward_rate
 
 def calculate_vasicek_paths(num_paths: int, num_steps: int, end_time: int, function_zero_coupon_price: callable, mean_drift: float, sigma: float, gamma: float, tolerance: float, rng: int | np.random.Generator | None = None)->dict:
     """

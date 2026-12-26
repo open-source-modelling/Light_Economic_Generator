@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from scenario_table import build_scenario_table
 from integral_variance import calculate_integral_variance
-from term_structure import calculate_instantaneous_forward_rate, calculate_zero_coupon_price
+from term_structure import calculate_instantaneous_forward_rate
 
 
 def calculate_hull_white_theta(mean_reversion_rate: float, volatility: float, function_zero_coupon_price: callable, tolerance: float) -> callable:

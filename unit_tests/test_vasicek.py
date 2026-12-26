@@ -1,7 +1,6 @@
 import math
 import pytest
 import numpy as np
-import pandas as pd
 from vasicek import calculate_vasicek_paths, set_up_vasicek
 
 # Parameters of the Vasicek model used in the tests
