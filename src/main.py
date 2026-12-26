@@ -33,7 +33,7 @@ def main(validate: bool = False) -> None:
     output_file = os.path.join(output_folder, "run.csv")
     try:
         open(output_file, "a").close() # Checks that the file can be written, without changing it
-    except PermissionError:
+    except (PermissionError, IsADirectoryError): # A folder with this name gives the second error on Linux
         raise PermissionError(f"Cannot write to {output_file}. Close the file if it is open in another program (Ex. Excel)") from None
 
     runs = []

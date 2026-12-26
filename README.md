@@ -36,7 +36,7 @@ cd Light_Economic_Generator
 
 Without git, use Code > Download ZIP on the GitHub page.
 
-2. Install the Python packages. The generator only needs `numpy` and `pandas`. The other packages in `requirements.txt` are for the validation report (`matplotlib`), the tests and the validation notebooks. LEG is tested with Python 3.11 to 3.14.
+2. Install the Python packages. The generator only needs `numpy` and `pandas`. The other packages in `requirements.txt` are for the validation and calibration reports (`matplotlib`), the tests and the validation notebooks. LEG is tested with Python 3.11 to 3.14.
 
 ```
 pip install -r requirements.txt
@@ -95,7 +95,7 @@ Each row of `data/Parameters.csv` specifies one run. The input files it refers t
 | `NoOfPaths` | Number of stochastic scenarios. | All |
 | `NoOfSteps` | Number of time steps (Ex. 600 monthly steps for 50 years). | All |
 | `T` | Time horizon in years. | All |
-| `a` | Mean reversion speed. | HW |
+| `a` | Mean reversion speed. See [Hull-White calibration](#hull-white-calibration) for an estimate from past curves. | HW |
 | `sigma` | Volatility per year, as a decimal number. For HW and V, the volatility of the short rate, between 0 and 0.1 (Ex. 0.01 for 1%). For BS, the volatility of the equity index, between 0 and 1 (Ex. 0.2 for 20%). | All |
 | `epsilon` | Step size for the finite difference approximation of the instantaneous forward rate. Must be between 0.000001 and 0.1. For HW, it only affects the short rate, which is not part of the output. | HW, V |
 | `Country` | EIOPA curve to use. Must match a column name in the curve files. See the [appendix](#appendix-countries-and-other-eiopa-data) for the available countries. | All |
@@ -143,6 +143,31 @@ The strategies come from the repository [Validation_Economic_Stochastic_Generato
 
 The report needs at least 100 scenarios per run. If the seed of a row is blank, a random seed is chosen and shown in the report. The report does not check whether the parameters fit the market, and it lists what else is not validated.
 
+## Hull-White calibration
+
+The parameters `a` and `sigma` of the Hull-White model can be estimated from past EIOPA curves:
+
+```
+python src/calibrate.py
+```
+
+This takes a few seconds. It estimates the parameters for every `HW` row of `Parameters.csv`, prints them, and writes a report to `output/calibration_report.html`. `Parameters.csv` is not changed: to use the suggested values, enter them yourself.
+
+In the model, the spot rate with maturity $\tau$ has the yearly volatility $\sigma (1 - e^{-a \tau}) / (a \tau)$. The calibration calculates the observed volatility from the monthly changes of the published spot rates, and chooses `a` and `sigma` so that the formula is as close as possible to it. It uses maturities from 5 years up to the last maturity with market data. By default, the history covers the 5 years up to the date of the curve of the run.
+
+| Option | Description |
+|--|--|
+| `--years 10` | Length of the history in years. |
+| `--end 2022-12` | Last month of the history. By default, the month in which EIOPA published the curve of the run. |
+| `--a 0.05` | Uses this mean reversion speed and only estimates `sigma`. |
+
+The report compares the observed and the fitted volatility, shows how certain the estimate is and how it depends on the period, and shows the range of the short rate that follows from the parameters. Two limits are important:
+
+ - The parameters are not market consistent. They describe how rates moved in the past, and not the prices of options today, such as swaptions.
+ - The history often shows little mean reversion. For the example input, the estimate is `a` = 0.007 and `sigma` = 0.0084. With such a small `a`, the range of the short rate becomes very wide after many years. If that is not plausible for your purpose, choose `a` yourself with the option `--a`.
+
+The past curves are in `data/Curves_history_no_VA.csv`, with one row per month and country and the spot rates for 1 to 30 years. The file covers December 2014 to July 2026. For some countries, the history ends earlier. To add a month, take the spot rates from the sheet `RFR_spot_no_VA` of the EIOPA release (see the [appendix](#appendix-countries-and-other-eiopa-data)) and add a row for your country.
+
 ## Folder structure
 
 ```
@@ -158,7 +183,10 @@ Light_Economic_Generator/
 │   ├── scenario_table.py                 Output table of one run
 │   ├── validation_tests.py               Tests of the validation report, one function per test
 │   ├── validation_tools.py               Closed formulas and statistics used by the tests
-│   └── validation_report.py              Charts and HTML page of the validation report
+│   ├── validation_report.py              Charts and HTML page of the validation report
+│   ├── calibrate.py                      Script that estimates the Hull-White parameters
+│   ├── calibration.py                    Calculations of the Hull-White calibration
+│   └── calibration_report.py             Charts and HTML page of the calibration report
 ├── notebooks/                        Validation notebooks
 │   ├── validation_black_scholes.ipynb
 │   ├── validation_hull_white.ipynb
@@ -174,12 +202,14 @@ Light_Economic_Generator/
 │   ├── test_input_validation.py
 │   ├── test_main.py
 │   ├── test_validation.py
+│   ├── test_calibration.py
 │   └── conftest.py                       Shared test fixtures (a copy of the folder data, a non-flat curve)
 ├── data/                             Input files
 │   ├── Parameters.csv                    Run specifications
 │   ├── Param_no_VA.csv                   Smith-Wilson calibration published by EIOPA
-│   └── Curves_no_VA.csv                  Spot rates published by EIOPA
-├── output/                           Generated scenarios and validation report (created by the generator, not in git)
+│   ├── Curves_no_VA.csv                  Spot rates published by EIOPA
+│   └── Curves_history_no_VA.csv          Past EIOPA spot rates, used by the calibration
+├── output/                           Generated scenarios and reports (created by the generator, not in git)
 ├── images/                           Logo used in this README
 ├── requirements.txt                  Python packages used by the generator, the tests and the notebooks
 ├── .github/workflows/tests.yml       Runs the unit tests on GitHub Actions
@@ -226,7 +256,7 @@ def main(validate: bool = False) -> None:
     output_file = os.path.join(output_folder, "run.csv")
     try:
         open(output_file, "a").close() # Checks that the file can be written, without changing it
-    except PermissionError:
+    except (PermissionError, IsADirectoryError): # A folder with this name gives the second error on Linux
         raise PermissionError(f"Cannot write to {output_file}. Close the file if it is open in another program (Ex. Excel)") from None
 
     runs = []
@@ -280,6 +310,7 @@ The unit tests are in the folder `unit_tests`:
  - `test_seed.py` contains the unit tests for the seed of the random number generator, for all three models and for reading the seed from `Parameters.csv`.
  - `test_input_validation.py` contains the unit tests for reading `Parameters.csv` and its checks before the first simulation, and for the check of the output type.
  - `test_validation.py` contains the unit tests for the validation report: correct scenarios pass, scenarios with a deliberate error (for example a volatility 5% too high or a drift 1 bp too high) fail, and the report does not change the scenarios.
+ - `test_calibration.py` contains the unit tests for the Hull-White calibration: known parameters are recovered from exact volatilities and from simulated scenarios, the history file contains the published curves, and unusual data gives a warning.
  - `test_main.py` runs the whole generator with a small number of scenarios and checks that the output file contains all runs. It also checks that an output file that cannot be written gives an error before the first simulation.
 
 Besides a flat curve, the tests use a non-flat curve with closed-form forward rates (Nelson-Siegel, defined in `conftest.py`). On a flat curve, the forward rate is equal to the spot rate and its derivative is 0, which would hide errors in both.
