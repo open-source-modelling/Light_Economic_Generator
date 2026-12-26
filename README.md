@@ -174,7 +174,7 @@ The unit tests are in the folder `unit_tests`:
  - `test_term_structure.py` contains the unit tests for the term structure: the spot rates of every curve in the EIOPA files compared to the published spot rates (Test 1 of the validation notebooks), and the instantaneous forward rate.
  - `test_hull_white.py` contains the unit tests for the Hull-White parameter $\theta(t)$ and the Hull-White simulation, including the mean of the short rate and input validation.
  - `test_vasicek.py` contains the unit tests for the Vasicek simulation: the output structure, the initial short rate, deterministic checks, the distribution of the short rate, closed-form prices of bonds and bond options, and input validation.
- - `test_black_scholes.py` contains the unit tests for the Black-Scholes simulation: input validation, and the index without volatility.
+ - `test_black_scholes.py` contains the unit tests for the Black-Scholes simulation: input validation, the index without volatility, a martingale test of the discounted index, and the variance of the log index.
  - `test_seed.py` contains the unit tests for the seed of the random number generator, for all three models and for reading the seed from `Parameters.csv`.
  - `test_input_validation.py` contains the unit tests for the checks of `Parameters.csv` before the first simulation, and for the check of the output type.
 
