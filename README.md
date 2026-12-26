@@ -23,7 +23,7 @@
 
 The purpose of this repository is to create an open-source stochastic economic scenario generator using algorithms previously published by Open-Source Modelling (OSM).
 
-LEG is a prototype. The term structure and all three models have unit tests, and all three models have a validation notebook.
+The term structure and all three models have unit tests, and all three models have a validation notebook.
 
 ## Getting started
 
