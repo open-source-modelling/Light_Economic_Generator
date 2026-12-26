@@ -62,21 +62,21 @@ def smith_wilson_extrapolate_yield_curve(target_maturities: ndarray, observed_ma
 
 
 
-def calculate_zero_coupon_price(maturity, target_maturities, calibration_vector, ultimate_forward_rate: float, tolerance: float):
+def calculate_zero_coupon_price(maturity: float | list | ndarray, observed_maturities: ndarray, calibration_vector: ndarray, ultimate_forward_rate: float, convergence_speed: float) -> ndarray:
     """
     Calculates the price of a zero-coupon bond issued at time 0, 
     for a given maturity 'maturity', using the Smith-Wilson extrapolation technique.
     calculate_zero_coupon_price(t, m_obs, Qb, ufr, alpha)
     
     Args:
-        maturity (float or ndarray): vector (or a single number) of maturities represented 
+        maturity (float, list or ndarray): vector (or a single number) of maturities represented 
             as time fraction (Ex. for 18 months; t=1.5).
-        target_maturities (ndarray): n x 1 array of observed bond maturities used for 
+        observed_maturities (ndarray): n x 1 array of observed bond maturities used for 
             calibration.
         calibration_vector (ndarray): n x 1 calibration vector of the Smith-Wilson algorithm 
            calculated on observed bonds.
         ultimate_forward_rate (float): Ultimate forward rate parameter for the Smith-Wilson algorithm.
-        tolerance (float): Convergence speed parameter for the Smith-Wilson algorithm.
+        convergence_speed (float): Convergence speed parameter for the Smith-Wilson algorithm.
     
     Returns:
         ndarray: n x 1 the price of zero-coupon bonds issued at time 0 with a notional amount of 1
@@ -104,25 +104,25 @@ def calculate_zero_coupon_price(maturity, target_maturities, calibration_vector,
     """
 
     maturity = np.atleast_1d(maturity) # A number or a list becomes an array
-    y0t = smith_wilson_extrapolate_yield_curve(maturity, target_maturities, calibration_vector, ultimate_forward_rate, tolerance)
+    y0t = smith_wilson_extrapolate_yield_curve(maturity, observed_maturities, calibration_vector, ultimate_forward_rate, convergence_speed)
     price = (1 + y0t) ** (-maturity)
     return price
 
-def calculate_instantaneous_forward_rate(time: float, function_zero_coupon_price: callable, tolerance: float)->float:
+def calculate_instantaneous_forward_rate(time: float | ndarray, function_zero_coupon_price: callable, tolerance: float) -> float | ndarray:
     """
     Calculates the instantaneous forward rate for time t given the zero-coupon
     bond price function function_zero_coupon_price, using the centered finite difference method.
     f0t(t, function_zero_coupon_price, epsilon)
 
     Args:
-        time (float): Time at which the instantaneous forward rate is calculated.
+        time (float or ndarray): Time at which the instantaneous forward rate is calculated.
         function_zero_coupon_price (function): Function that takes a float argument `time` and 
             returns the price of a zero-coupon bondissued at time 0 with maturity `time` and
             notional amount 1.
         tolerance (float): Step size for the centered finite difference method.
 
     Returns:
-        float: The instantaneous forward rate at time t, calculated using the 
+        float or ndarray: The instantaneous forward rate at time t, calculated using the 
             centered finite difference method.
     """
     if tolerance <=0:
