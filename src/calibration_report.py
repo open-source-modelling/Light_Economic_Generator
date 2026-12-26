@@ -7,9 +7,9 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.ticker import PercentFormatter
 from calibration import Calibration, HISTORY_FILE, MEAN_REVERSION_GRID, MINIMUM_MATURITY, NUM_RESAMPLES, calculate_spot_rate_volatility
+from closed_formulas import build_rate_model, normal_quantile
+from report_tools import BLUE, INK, GREY, STYLE, new_chart, write_chart, write_status, write_table, write_text
 from term_structure import calculate_zero_coupon_price
-from validation_report import BLUE, INK, GREY, STYLE, new_chart, write_chart, write_status, write_table, write_text
-from validation_tools import build_rate_model, normal_quantile
 
 METHOD = rf"""
 In the Hull-White model, the short rate $r$ is the only source of randomness:

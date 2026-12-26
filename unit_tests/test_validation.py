@@ -2,6 +2,7 @@ import re
 import numpy as np
 import pandas as pd
 import pytest
+import closed_formulas
 import main
 import validation_tests
 import validation_tools
@@ -57,6 +58,13 @@ def test_zero_volatility_skips_statistical_tests(validate, model):
     validation = validate(model, sigma=0.0)
     assert names_with_status(validation, "FAIL") == []
     assert "Enough scenarios" in names_with_status(validation, "INFO")
+
+@pytest.mark.parametrize("epsilon", [0.0, np.nan])
+def test_black_scholes_does_not_need_epsilon(validate, epsilon):
+    # The input check ignores epsilon for Black-Scholes, so the validation must not use it
+    validation = validate("BS", tolerance=epsilon)
+    assert names_with_status(validation, "FAIL") == []
+    assert "Step size epsilon" not in [result.name for result in validation["results"]]
 
 # Wrong scenarios fail
 
@@ -181,7 +189,7 @@ def test_missing_value_cannot_pass():
 def test_put_price_matches_black_scholes():
     # Hull, Options, Futures and Other Derivatives: S = 42, K = 40, r = 10%, sigma = 20%, T = 0.5, put = 0.81
     mean = np.log(42) + (0.1 - 0.2**2 / 2) * 0.5
-    price, _ = validation_tools.calculate_put_price(-0.05, 0.0, mean, 0.2**2 * 0.5, 0.0, np.log(40))
+    price, _ = closed_formulas.calculate_put_price(-0.05, 0.0, mean, 0.2**2 * 0.5, 0.0, np.log(40))
     assert price == pytest.approx(0.8086, abs=1e-4)
 
 def test_put_price_with_stochastic_discount_factor():
@@ -189,14 +197,14 @@ def test_put_price_with_stochastic_discount_factor():
     mean_x, var_x, mean_y, var_y, cov_xy = -0.3, 0.04, -0.2, 0.09, 0.03
     x, y = np.random.default_rng(0).multivariate_normal([mean_x, mean_y], [[var_x, cov_xy], [cov_xy, var_y]], 500000).T
     payoff = np.exp(x) * np.maximum(0.9 - np.exp(y), 0)
-    price, deviation = validation_tools.calculate_put_price(mean_x, var_x, mean_y, var_y, cov_xy, np.log(0.9))
+    price, deviation = closed_formulas.calculate_put_price(mean_x, var_x, mean_y, var_y, cov_xy, np.log(0.9))
     assert abs(np.mean(payoff) - price) < 4.5 * deviation / np.sqrt(500000)
     assert np.std(payoff) == pytest.approx(deviation, rel=0.01)
 
 def test_kolmogorov_smirnov_statistic():
     # The quantiles of the normal distribution have the smallest possible distance, 0.5/n
     n = 1000
-    quantiles = validation_tools.normal_quantile((np.arange(n) + 0.5) / n)
+    quantiles = closed_formulas.normal_quantile((np.arange(n) + 0.5) / n)
     assert validation_tools.calculate_ks_statistic(quantiles) == pytest.approx(0.5 / np.sqrt(n), abs=1e-4)
     assert validation_tools.calculate_ks_statistic(quantiles + 0.2) > validation_tools.KS_MAX
 

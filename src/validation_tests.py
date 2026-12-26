@@ -18,6 +18,7 @@ import inspect
 import numpy as np
 import pandas as pd
 import read_input
+from closed_formulas import calculate_duration, calculate_log_bond_price, calculate_put_price, normal_quantile
 from term_structure import calculate_instantaneous_forward_rate, smith_wilson_extrapolate_yield_curve
 from validation_tools import *
 
@@ -80,13 +81,13 @@ def check_ultimate_forward_rate(run: Run) -> TestResult:
     # The last liquid point and the convergence period are the rows 2 and 3 of the parameter file
     values = pd.read_csv(os.path.join(read_input.DATA_FOLDER, run.row["selected_param_file"]), index_col=0)[run.row["Country"] + "_Values"]
     convergence_point = float(values.iloc[1]) + float(values.iloc[2])
-    forward_rate = calculate_instantaneous_forward_rate(convergence_point, run.zero_coupon_price, run.parameters["tolerance"])
+    forward_rate = calculate_instantaneous_forward_rate(convergence_point, run.zero_coupon_price, FORWARD_RATE_STEP)
     ultimate_forward_rate = np.log(1 + run.curve_parameters["ultimate_forward_rate"])
 
     return compare((forward_rate - ultimate_forward_rate) * 1e4, UFR_GAP_MAX_BPS, "bps", [f"maturity {convergence_point:g}"])
 
 
-def check_epsilon(run: Run) -> TestResult:
+def check_epsilon(run: Run) -> TestResult | None:
     r"""
     Step size epsilon
 
@@ -100,6 +101,8 @@ def check_epsilon(run: Run) -> TestResult:
         The forward rate is calculated again with a step that is 10 times smaller, for maturities up to 100 years.
         If `epsilon` is small enough, the result changes by less than 1 bp.
     """
+    if run.is_equity: # Black-Scholes does not use epsilon
+        return None
     time = np.linspace(0, 100, 1201)
     epsilon = run.parameters["tolerance"]
     forward_rate = calculate_instantaneous_forward_rate(time, run.zero_coupon_price, epsilon)

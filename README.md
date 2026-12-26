@@ -127,7 +127,7 @@ The report reads like a textbook. It starts with the overall result and an overv
 
 | Chapter | What is tested |
 |--|--|
-| Term structure | Published EIOPA spot rates, $P(0,0) = 1$, convergence to the ultimate forward rate, the step size `epsilon`, and the curve that follows from the Vasicek parameters, which differs from the input curve by design. |
+| Term structure | Published EIOPA spot rates, $P(0,0) = 1$, convergence to the ultimate forward rate, the step size `epsilon` (HW, V), and the curve that follows from the Vasicek parameters, which differs from the input curve by design. |
 | Without volatility | With $\sigma = 0$, the scenarios and the short rate are equal to the closed form, and bonds that are reinvested at maturity earn the risk-free rate. |
 | Random numbers | Mean, variance, skewness, kurtosis, normal distribution, and independence over time, between scenarios and between runs. |
 | Distribution | Mean, variance, normal distribution and percentiles of the short rate, the discount factor and the index, the mean reversion, and the covariance of the short rate and the discount factor. |
@@ -182,8 +182,10 @@ Light_Economic_Generator/
 │   ├── vasicek.py                        Vasicek short rate
 │   ├── scenario_table.py                 Output table of one run
 │   ├── validation_tests.py               Tests of the validation report, one function per test
-│   ├── validation_tools.py               Closed formulas and statistics used by the tests
+│   ├── validation_tools.py               Limits, statistics and preparation of a run for the tests
 │   ├── validation_report.py              Charts and HTML page of the validation report
+│   ├── closed_formulas.py                Closed formulas used by the validation and the calibration
+│   ├── report_tools.py                   Page style, tables and charts used by both reports
 │   ├── calibrate.py                      Script that estimates the Hull-White parameters
 │   ├── calibration.py                    Calculations of the Hull-White calibration
 │   └── calibration_report.py             Charts and HTML page of the calibration report

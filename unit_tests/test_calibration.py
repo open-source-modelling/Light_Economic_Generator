@@ -5,8 +5,8 @@ import calibrate
 import calibration
 import read_input
 from calibration import calibrate_hull_white, calculate_monthly_changes, calculate_spot_rate_volatility, calculate_yearly_volatility, find_curve_month, fit_hull_white, read_curve_history
+from closed_formulas import build_rate_model, calculate_log_bond_price
 from hull_white import calculate_hull_white_paths
-from validation_tools import build_rate_model, calculate_log_bond_price
 
 MATURITIES = np.array([5, 7, 10, 15, 20])
 

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from numpy import ndarray
 import read_input
-from validation_tools import calculate_duration
+from closed_formulas import calculate_duration
 
 HISTORY_FILE = "Curves_history_no_VA.csv"
 
