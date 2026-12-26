@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from integral_variance import calculate_integral_variance
 from term_structure import calculate_instantaneous_forward_rate, calculate_zero_coupon_price
 
 
@@ -121,7 +122,7 @@ def calculate_hull_white_paths(num_paths: int, num_steps: int, end_time: int, fu
     # divided by sigma^2.
     decay = np.exp(-a*dt)
     var_x = (1.0-np.exp(-2.0*a*dt))/(2.0*a)
-    var_integral = (dt - 2.0*(1.0-decay)/a + (1.0-np.exp(-2.0*a*dt))/(2.0*a))/a**2
+    var_integral = calculate_integral_variance(a, dt)
     cov_x_integral = (1.0-decay)**2/(2.0*a**2)
 
     # Cholesky decomposition of the covariance matrix.
@@ -153,7 +154,7 @@ def calculate_hull_white_paths(num_paths: int, num_steps: int, end_time: int, fu
     R = alpha + x
 
     # Variance of the integral of x over [0, t].
-    variance_integral = volatility**2/a**2*(time - 2.0*(1.0-np.exp(-a*time))/a + (1.0-np.exp(-2.0*a*time))/(2.0*a))
+    variance_integral = volatility**2*calculate_integral_variance(a, time)
 
     # Discount factor D(t) = P(0,t) exp(-V(t)/2 - integral of x).
     M = function_zero_coupon_price(time)*np.exp(-0.5*variance_integral - integral_x)

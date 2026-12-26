@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from integral_variance import calculate_integral_variance
 from term_structure import calculate_instantaneous_forward_rate, calculate_zero_coupon_price
 
 def calculate_vasicek_paths(num_paths: int, num_steps: int, end_time: int, function_zero_coupon_price: callable, mean_drift: float, sigma: float, gamma: float, tolerance: float, rng: int | np.random.Generator | None = None)->dict:
@@ -102,7 +103,7 @@ def calculate_vasicek_paths(num_paths: int, num_steps: int, end_time: int, funct
 
     # Variance of the integral of x over one time step and its covariance with x,
     # divided by sigma^2.
-    var_integral = (dt - 2.0*(1.0-decay)/gamma + (1.0-np.exp(-2.0*gamma*dt))/(2.0*gamma))/gamma**2
+    var_integral = calculate_integral_variance(gamma, dt)
     cov_x_integral = (1.0-decay)**2/(2.0*gamma**2)
 
     # Cholesky decomposition of the covariance matrix.

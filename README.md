@@ -89,6 +89,7 @@ Light_Economic_Generator/
 │   ├── read_input.py                     Reads Parameters.csv and the EIOPA input files
 │   ├── term_structure.py                 Smith-Wilson term structure and forward rates
 │   ├── black_scholes.py                  Black-Scholes equity index
+│   ├── integral_variance.py              Variance of the integrated short rate (Hull-White and Vasicek)
 │   ├── hull_white.py                     Hull-White short rate
 │   └── vasicek.py                        Vasicek short rate
 ├── notebooks/                        Validation notebooks
@@ -100,6 +101,8 @@ Light_Economic_Generator/
 │   ├── test_hull_white.py
 │   ├── test_vasicek.py
 │   ├── test_black_scholes.py
+│   ├── test_integral_variance.py
+│   ├── test_small_mean_reversion.py
 │   ├── test_seed.py
 │   ├── test_input_validation.py
 │   └── conftest.py                       Shared test fixtures (a copy of the folder data, a non-flat curve)
@@ -175,6 +178,8 @@ The unit tests are in the folder `unit_tests`:
  - `test_hull_white.py` contains the unit tests for the Hull-White parameter $\theta(t)$ and the Hull-White simulation, including the mean of the short rate and input validation.
  - `test_vasicek.py` contains the unit tests for the Vasicek simulation: the output structure, the initial short rate, deterministic checks, the distribution of the short rate, closed-form prices of bonds and bond options, and input validation.
  - `test_black_scholes.py` contains the unit tests for the Black-Scholes simulation: input validation, the index without volatility, a martingale test of the discounted index, and the variance of the log index.
+ - `test_integral_variance.py` contains the unit tests for the variance of the integrated short rate, used by the Hull-White and Vasicek models, compared to the exact value for small and large mean reversion.
+ - `test_small_mean_reversion.py` contains the unit tests for the Hull-White and Vasicek discount factors with a mean reversion speed close to 0: their mean and the variance of their logarithm.
  - `test_seed.py` contains the unit tests for the seed of the random number generator, for all three models and for reading the seed from `Parameters.csv`.
  - `test_input_validation.py` contains the unit tests for the checks of `Parameters.csv` before the first simulation, and for the check of the output type.
 
