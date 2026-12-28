@@ -65,7 +65,7 @@ LEG supports 3 models. All of them use the EIOPA risk-free term structure, calcu
 | Code | Model | What it simulates |
 |--|--|--|
 | `HW` | [Hull-White](https://github.com/open-source-modelling/insurance_python/tree/main/hull_white_one_factor) | Short rate $dr = (\theta(t) - a r) dt + \sigma dW$. The parameter $\theta(t)$ is fitted to the term structure, so the average simulated discount factor reproduces the input curve. |
-| `V` | [Vasicek](https://github.com/open-source-modelling/insurance_python/tree/main/vasicek_one_factor) | Short rate $dr = \gamma (\mu - r) dt + \sigma dW$. Only the starting rate $r(0)$ is taken from the term structure, so the scenarios do not reproduce the input curve. With the example parameters, the Vasicek bond prices are up to 100 bps of yield away from the input curve. |
+| `V` | [Vasicek](https://github.com/open-source-modelling/insurance_python/tree/main/vasicek_one_factor) | Short rate $dr = \gamma (\mu - r) dt + \sigma dW$. Only the starting rate $r(0)$ is taken from the term structure, so the scenarios do not reproduce the input curve. With the example parameters, the Vasicek bond prices are up to 132 bps of yield away from the input curve. |
 | `BS` | [Black-Scholes](https://github.com/open-source-modelling/insurance_python/tree/main/black_sholes) | Equity index $dS = r(t) S dt + \sigma S dW$ with $S(0) = 1$. The drift $r(t)$ is the deterministic short rate implied by the term structure, so the discounted index is a martingale. |
 
 ## Output types
@@ -170,9 +170,9 @@ In the model, the spot rate with maturity $\tau$ has the yearly volatility $\sig
 The report compares the observed and the fitted volatility, shows how certain the estimate is and how it depends on the period, and shows the range of the short rate that follows from the parameters. Two limits are important:
 
  - The parameters are not market consistent. They describe how rates moved in the past, and not the prices of options today, such as swaptions.
- - The history often shows little mean reversion. For the example input, the estimate is `a` = 0.007 and `sigma` = 0.0084. With such a small `a`, the range of the short rate becomes very wide after many years. If that is not plausible for your purpose, choose `a` yourself with the option `--a`.
+ - The history often shows little mean reversion. For the example input, the estimate is `a` = 0.024 and `sigma` = 0.0104. With the whole history since 2015, it is `a` = 0.001. With such a small `a`, the range of the short rate becomes very wide after many years. If that is not plausible for your purpose, choose `a` yourself with the option `--a`.
 
-The past curves are in `data/Curves_history_no_VA.csv`, with one row per month and country and the spot rates for 1 to 30 years. The file covers December 2014 to July 2026. For some countries, the history ends earlier. To add a month, take the spot rates from the sheet `RFR_spot_no_VA` of the EIOPA release (see the [appendix](#appendix-countries-and-other-eiopa-data)) and add a row for your country.
+The past curves are in `data/Curves_history_no_VA.csv`, with one row per month and country and the spot rates for 1 to 30 years. The file covers December 2014 to July 2026, and November 2026. The months August to October 2026 are missing, so the calibration of the example input uses 56 of the 60 monthly changes and gives a warning. To add a month, take the spot rates from the sheet `RFR_spot_no_VA` of the EIOPA release (see the [appendix](#appendix-countries-and-other-eiopa-data)) and add a row for your country.
 
 ## Folder structure
 
@@ -348,7 +348,7 @@ The notebooks:
 
 ## Appendix: Countries and other EIOPA data
 
-The example files contain these curves: Euro, Austria, Belgium, Bulgaria, Croatia, Cyprus, Czech Republic, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Iceland, Ireland, Italy, Latvia, Liechtenstein, Lithuania, Luxembourg, Malta, Netherlands, Norway, Poland, Portugal, Romania, Russia, Slovakia, Slovenia, Spain, Sweden, Switzerland, United Kingdom, Australia, Brazil, Canada, Chile, China, Colombia, Hong Kong, India, Japan, Malaysia, Mexico, New Zealand, Singapore, South Africa, South Korea, Taiwan, Thailand, Turkey, United States.
+The example files contain these curves: Euro, Austria, Belgium, Bulgaria, Croatia, Cyprus, Czech Republic, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Iceland, Ireland, Italy, Latvia, Liechtenstein, Lithuania, Luxembourg, Malta, Netherlands, Norway, Poland, Portugal, Romania, Slovakia, Slovenia, Spain, Sweden, Switzerland, United Kingdom, Australia, Canada, China, Colombia, Hong Kong, Japan, Taiwan, United States.
 
 ### Using another date
 
@@ -374,7 +374,7 @@ The files are written to the folder `data` and contain all countries of the rele
 
 Before the files are written, the command calculates the spot rates of every country from the parameters, and compares them with the published spot rates. If the difference is 0.1 bps or more for any country, it stops with an error and writes no files.
 
-EIOPA now uses the name Czechia. The command writes Czech Republic, as in the example files and in the history of the calibration. Newer releases do not contain all the countries listed above.
+EIOPA now uses the name Czechia. The command writes Czech Republic, as in the example files and in the history of the calibration.
 
 ### Layout of the input files
 

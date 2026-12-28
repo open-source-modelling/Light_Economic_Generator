@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Light Economic Generator</title>
+<!-- Prototype. To open it, run "python -m http.server --bind 127.0.0.1 8000" in the root folder
+     of the repository and go to http://localhost:8000/web/ -->
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f6f6f4; --surface: #ffffff; --text: #191919; --muted: #666666; --line: #e2e2df;
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --example: #b9b9b5; --error: #b42324;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #101010; --surface: #191919; --text: #efefef; --muted: #a3a3a3; --line: #333333;
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --example: #5c5c5c; --error: #ff8a8a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1160px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; max-width: 70ch; }
+  .muted, small { color: var(--muted); font-size: 14px; }
+  .layout { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 24px; margin-top: 24px; align-items: start; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+  .panel + .panel { margin-top: 24px; }
+  label { display: block; font-weight: 600; margin-top: 16px; }
+  form > label:first-of-type { margin-top: 0; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  small { display: block; line-height: 1.4; }
+  input, select { width: 100%; margin: 4px 0; padding: 8px 10px; font: inherit; color: var(--text);
+    background: var(--surface); border: 1px solid var(--muted); border-radius: 6px; }
+  button { font: inherit; font-weight: 600; padding: 10px 16px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--muted); background: var(--surface); color: var(--text); }
+  button.main { width: 100%; margin-top: 20px; background: #2370cd; border-color: #2370cd; color: #ffffff; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  #status { margin: 12px 0 0; min-height: 24px; }
+  #status.error { color: var(--error); white-space: pre-line; }
+  .formula { font-family: Georgia, serif; font-size: 17px; margin: 0 0 16px; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; color: var(--muted); }
+  .legend i { display: inline-block; width: 18px; height: 3px; margin-right: 6px; vertical-align: middle; }
+  .legend i.area { height: 12px; opacity: .25; }
+  .chart { position: relative; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { fill: var(--muted); font-size: 12px; }
+  .tooltip { position: absolute; top: 8px; pointer-events: none; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 10px; font-size: 13px; white-space: nowrap; box-shadow: 0 2px 8px #0002; }
+  details { margin-top: 12px; }
+  .table { max-height: 320px; overflow: auto; }
+  table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 12px; border-bottom: 1px solid var(--line); }
+  [hidden] { display: none !important; }
+  @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Light Economic Generator</h1>
+  <p>Simulate scenarios of interest rates or an equity index that start from a published EIOPA risk-free curve, with the Hull-White, Vasicek or Black-Scholes model.
+     The calculation runs in your browser, and your inputs stay on your computer.</p>
+
+  <div class="layout">
+    <form class="panel" id="form">
+      <label for="model">Model</label>
+      <select id="model">
+        <option value="HW">Hull-White</option>
+        <option value="V">Vasicek</option>
+        <option value="BS">Black-Scholes</option>
+      </select>
+      <small id="modelHelp"></small>
+
+      <label for="country">Country</label>
+      <select id="country" disabled><option>Slovenia</option></select>
+      <small>EIOPA curve of 30 November 2026, without volatility adjustment.</small>
+
+      <label for="type">Output</label>
+      <select id="type">
+        <option value="I">Index</option>
+        <option value="D">Discount factor</option>
+      </select>
+      <small id="typeHelp"></small>
+
+      <!-- One group of inputs per model. Only the group of the selected model is shown. -->
+      <fieldset id="HW">
+        <label for="HW-a">Mean reversion speed (a)</label>
+        <input id="HW-a" name="a" type="number" value="0.05" min="0.001" max="1" step="any" required>
+        <small>How fast rates return to the level of the curve. From 0.001 to 1. With 0.05, half of a deviation is gone after about 14 years.</small>
+        <label for="HW-sigma">Volatility (sigma), % per year</label>
+        <input id="HW-sigma" name="sigma" type="number" value="0.8" min="0" max="10" step="any" required>
+        <small>How much the short rate moves in a year, in percentage points. From 0 to 10.</small>
+      </fieldset>
+      <fieldset id="V">
+        <label for="V-mu">Long-term mean (mu), %</label>
+        <input id="V-mu" name="mu" type="number" value="2" min="-5" max="20" step="any" required>
+        <small>The level to which the short rate returns. From -5 to 20.</small>
+        <label for="V-gamma">Mean reversion speed (gamma)</label>
+        <input id="V-gamma" name="gamma" type="number" value="0.3" min="0.001" max="5" step="any" required>
+        <small>How fast the short rate returns to the mean. From 0.001 to 5. With 0.3, half of a deviation is gone after about 2.3 years.</small>
+        <label for="V-sigma">Volatility (sigma), % per year</label>
+        <input id="V-sigma" name="sigma" type="number" value="2" min="0" max="10" step="any" required>
+        <small>How much the short rate moves in a year, in percentage points. From 0 to 10.</small>
+      </fieldset>
+      <fieldset id="BS">
+        <label for="BS-sigma">Volatility (sigma), % per year</label>
+        <input id="BS-sigma" name="sigma" type="number" value="20" min="0" max="100" step="any" required>
+        <small>Volatility of the equity index. From 0 to 100.</small>
+      </fieldset>
+
+      <label for="paths">Number of scenarios</label>
+      <input id="paths" type="number" value="1000" min="2" max="100000" step="1" required>
+      <small>From 2 to 100,000. More scenarios give more stable averages.</small>
+
+      <label for="years">Horizon in years</label>
+      <input id="years" type="number" value="50" min="1" max="100" step="1" required>
+      <small>Whole years, from 1 to 100.</small>
+
+      <label for="stepsPerYear">Time step</label>
+      <select id="stepsPerYear">
+        <option value="12">Monthly</option>
+        <option value="4">Quarterly</option>
+        <option value="1">Yearly</option>
+      </select>
+
+      <label for="seed">Seed</label>
+      <input id="seed" type="number" value="1" min="0" max="2147483647" step="1" required>
+      <small>Any whole number. The same seed gives the same scenarios again.</small>
+
+      <button class="main" id="run" disabled>Run</button>
+      <p id="status" role="status">Loading Python. The first visit can take a while.</p>
+    </form>
+
+    <div id="results" hidden>
+      <section class="panel">
+        <h2>Download</h2>
+        <div class="downloads">
+          <button id="downloadRun">Scenarios (run.csv)</button>
+          <button id="downloadParameters">Inputs (Parameters.csv)</button>
+        </div>
+        <p class="muted" id="downloadNote"></p>
+        <p class="muted">To repeat the run with the Python version, put Parameters.csv in its folder <code>data</code>.</p>
+      </section>
+      <section class="panel">
+        <h2 id="scenarioTitle"></h2>
+        <p class="muted" id="scenarioText"></p>
+        <div id="scenarioChart"></div>
+      </section>
+      <section class="panel">
+        <h2 id="checkTitle"></h2>
+        <p class="muted" id="checkText"></p>
+        <div id="checkChart"></div>
+      </section>
+      <section class="panel" id="volatility">
+        <h2>Do the scenarios have the theoretical volatility?</h2>
+        <p class="muted" id="volatilityText"></p>
+        <p class="formula" id="volatilityFormula"></p>
+        <div id="volatilityChart"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+const element = id => document.getElementById(id);
+const MAX_VALUES = 60100000;   // Largest run that fits in the memory: 100,000 scenarios with 600 time steps
+const BYTES_PER_VALUE = 18.6;  // Average size of one number in run.csv
+
+const BANK_ACCOUNT = { title: "bank account", help: "Value of 1 invested at the start and rolled over at the short rate." };
+const DISCOUNT_FACTOR = { title: "discount factor", help: "Value today of 1 paid in the future, in each scenario." };
+
+const MODELS = {
+  HW: { name: "Hull-White", help: "Interest rates. On average, the scenarios reproduce the EIOPA curve.",
+        outputs: { I: BANK_ACCOUNT, D: DISCOUNT_FACTOR } },
+  V: { name: "Vasicek", help: "Interest rates. Only the starting rate comes from the EIOPA curve.",
+       outputs: { I: BANK_ACCOUNT, D: DISCOUNT_FACTOR } },
+  BS: { name: "Black-Scholes", help: "An equity index that grows on average with the EIOPA curve.",
+        outputs: { I: { title: "equity index", help: "Value of 1 invested in the equity index at the start." },
+                   D: { title: "discount factor", help: "Value today of 1 paid in the future. It follows from the EIOPA curve and is the same in every scenario." } } },
+};
+
+const NOISE = "Differences come from the limited number of scenarios, and grow with the volatility and the horizon.";
+
+const CHECKS = {
+  HW: { title: "Do the scenarios reproduce the EIOPA curve?",
+        text: `In the Hull-White model, the average discount factor must be equal to the input curve. Both are shown as spot rates. ${NOISE}` },
+  V: { title: "Do the scenarios reproduce the Vasicek curve?",
+       text: `The Vasicek model has its own curve, which follows from the parameters. The average discount factor must be equal to this curve, and not to the EIOPA curve. All are shown as spot rates. ${NOISE}` },
+  BS_I: { title: "Is the average discounted index equal to 1?",
+          text: `In the Black-Scholes model, the index discounted with the EIOPA curve must stay at 1 on average. ${NOISE}` },
+  BS_D: { title: "Do the scenarios reproduce the EIOPA curve?",
+          text: "In the Black-Scholes model, interest rates are not random. The discount factor of every scenario is the EIOPA curve itself, shown here as spot rates." },
+};
+
+// Standard deviation of the integral of the short rate over [0, t], for the mean reversion speed a (gamma for Vasicek)
+const rateVolatility = a => `(<i>&sigma;</i> / ${a}) &radic;[ <i>t</i> &minus; 2 (1 &minus; e<sup>&minus;${a}<i>t</i></sup>) / ${a} + (1 &minus; e<sup>&minus;2${a}<i>t</i></sup>) / (2${a}) ]`;
+
+const VOLATILITY_FORMULAS = { HW: rateVolatility("<i>a</i>"), V: rateVolatility("<i>&gamma;</i>"), BS: "<i>&sigma;</i> &radic;<i>t</i>" };
+
+// ---- Python ----
+
+let worker, pending, parametersOfRun;
+
+function callPython(action, argument) {
+  return new Promise((resolve, reject) => {
+    pending = { resolve, reject };
+    worker.postMessage({ action, argument });
+  });
+}
+
+function showStatus(text, isError = false) {
+  element("status").textContent = text;
+  element("status").className = isError ? "error" : "";
+}
+
+function setBusy(busy) {
+  for (const id of ["run", "downloadRun"]) element(id).disabled = busy;
+}
+
+// Returns the countries once Python is ready
+function startWorker() {
+  worker = new Worker("worker.js", { type: "module" });
+  worker.onmessage = ({ data }) => data.progress ? showStatus(`Preparing run.csv … ${Math.round(data.progress * 100)}%`) : data.error ? pending.reject(new Error(data.error)) : pending.resolve(data.result);
+  worker.onerror = () => pending.reject(new Error("Python could not be loaded. Check the internet connection and reload the page."));
+  return callPython("start");
+}
+
+// After several large runs, the memory of Python can be too fragmented for another one. It is then started again.
+async function simulate(parameters) {
+  try {
+    return await callPython("simulate", parameters);
+  } catch (error) {
+    if (!isMemoryError(error.message)) throw error;
+    worker.terminate();
+    showStatus("Restarting Python to free its memory …");
+    await startWorker();
+    return callPython("simulate", parameters);
+  }
+}
+
+async function startPython() {
+  if (location.protocol === "file:") {
+    return showStatus("This page needs a local web server. In the root folder of the repository, run\n"
+      + "python -m http.server --bind 127.0.0.1 8000\nand open http://localhost:8000/web/", true);
+  }
+  try {
+    const countries = await startWorker();
+    element("country").replaceChildren(...countries.map(name => new Option(name, name, name === "Slovenia", name === "Slovenia")));
+    element("country").disabled = false;
+    setBusy(false);
+    showStatus("Ready.");
+  } catch (error) {
+    showStatus(error.message, true);
+  }
+}
+
+// ---- Inputs ----
+
+function readForm() {
+  const years = Number(element("years").value), model = element("model").value;
+  // Inputs that the model does not use are 0
+  const input = { country: element("country").value, model, type: element("type").value, a: 0, sigma: 0, mu: 0, gamma: 0,
+    paths: Number(element("paths").value), years, steps: years * element("stepsPerYear").value, seed: Number(element("seed").value) };
+  for (const { name, value } of element(model).querySelectorAll("input")) {
+    const isPercentage = name === "sigma" || name === "mu";
+    input[name] = isPercentage ? Number((value / 100).toPrecision(12)) : Number(value);
+  }
+  return input;
+}
+
+function writeParameters(input) {
+  // epsilon is the step size for the starting rate of the Vasicek model. It does not change the output of the other models.
+  return "Calibration_ID,model,Type,NoOfPaths,NoOfSteps,T,a,sigma,epsilon,Country,selected_param_file,selected_curves_file,mu,gamma,seed\n"
+    + ["1", input.model, input.type, input.paths, input.steps, input.years, input.a, input.sigma, "0.01", input.country,
+       "Param_no_VA.csv", "", input.mu, input.gamma, input.seed].join(",") + "\n";
+}
+
+const isMemoryError = text => /memory|allocat/i.test(text);
+
+// The last line of a Python error has the message, but the input check lists one problem per line
+function readableError(text) {
+  if (isMemoryError(text)) return "The browser ran out of memory. Close other programs, or use fewer scenarios or a longer time step.";
+  const start = text.lastIndexOf("ValueError: ");
+  return start >= 0 ? text.slice(start + "ValueError: ".length).trim() : text;
+}
+
+function showFieldsOfModel() {
+  const model = element("model").value;
+  element("modelHelp").textContent = MODELS[model].help;
+  element("typeHelp").textContent = MODELS[model].outputs[element("type").value].help;
+  // A disabled group is not checked by the browser, and keeps its values
+  for (const name in MODELS) element(name).hidden = element(name).disabled = name !== model;
+}
+element("model").onchange = element("type").onchange = showFieldsOfModel;
+showFieldsOfModel();
+
+element("form").onsubmit = async event => {
+  event.preventDefault();
+  const input = readForm();
+  const values = input.paths * (input.steps + 1);
+  if (values > MAX_VALUES) {
+    const most = Math.floor(MAX_VALUES / (input.steps + 1)).toLocaleString("en");
+    return showStatus(`This run is too large for the browser. Use at most ${most} scenarios, or a longer time step.`, true);
+  }
+  setBusy(true);
+  showStatus("Simulating …");
+  const start = performance.now();
+  try {
+    const parameters = writeParameters(input);
+    const summary = await simulate(parameters);
+    parametersOfRun = parameters;
+    showResults(input, summary, values * BYTES_PER_VALUE / 1e6);
+    showStatus(`Finished in ${((performance.now() - start) / 1000).toFixed(1)} seconds.`);
+  } catch (error) {
+    element("results").hidden = true;
+    showStatus(readableError(error.message), true);
+  }
+  setBusy(false);
+};
+
+// ---- Results ----
+
+function download(content, name) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([content], { type: "text/csv" }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+element("downloadParameters").onclick = () => download(parametersOfRun, "Parameters.csv");
+element("downloadRun").onclick = async () => {
+  setBusy(true);
+  showStatus("Preparing run.csv …");
+  try {
+    download(await callPython("writeOutput"), "run.csv");
+    showStatus("run.csv is ready.");
+  } catch (error) {
+    showStatus(readableError(error.message), true);
+  }
+  setBusy(false);
+};
+
+function showResults(input, summary, megabytes) {
+  const model = MODELS[input.model], isCertain = input.model === "BS" && input.type === "D";
+  const percent = value => (value * 100).toFixed(2) + "%";
+  const size = megabytes < 1 ? "1 MB or less" : megabytes < 1000 ? `${Math.round(megabytes)} MB` : `${(megabytes / 1000).toFixed(1)} GB`;
+  element("results").hidden = false;
+  element("downloadNote").textContent = `run.csv has one row per scenario and is about ${size}.`
+    + (megabytes > 40 ? " Preparing it takes longer than the simulation." : "");
+  element("scenarioTitle").textContent = `${model.name} ${model.outputs[input.type].title}, ${input.country}`;
+  element("scenarioText").textContent = `${input.paths.toLocaleString("en")} scenarios over ${input.years} years.`;
+  drawChart(element("scenarioChart"), { time: summary.time, format: numberFormat([...summary.low, ...summary.high]),
+    examples: isCertain ? [] : summary.examples,
+    band: isCertain ? null : { name: "90% of scenarios", low: summary.low, high: summary.high },
+    lines: [{ name: isCertain ? "All scenarios" : "Median", values: summary.median, color: "var(--series-1)" }] });
+
+  const { title, text } = CHECKS[input.model] ?? CHECKS[`${input.model}_${input.type}`];
+  const { time, simulated, expected, input_curve } = summary.check;
+  element("checkTitle").textContent = title;
+  element("checkText").textContent = text;
+  const lines = [];
+  if (input_curve) lines.push({ name: "EIOPA curve", values: input_curve, color: "var(--series-1)" });
+  if (expected) lines.push(input.model === "V" ? { name: "Vasicek curve", values: expected, color: "var(--series-3)" }
+                                               : { name: "Expected value", values: expected, color: "var(--muted)" });
+  lines.push({ name: "Average of the scenarios", values: simulated, color: "var(--series-2)", dash: "6 5" });
+  drawChart(element("checkChart"), { time, lines, format: input_curve ? percent : numberFormat([...simulated, ...expected]) });
+
+  element("volatility").hidden = !summary.volatility;
+  if (!summary.volatility) return;
+  const output = model.outputs[input.type].title;
+  element("volatilityText").textContent = `The volatility at year t is the standard deviation of the logarithm of the ${output}. It is the total up to year t, and not a yearly value. In the ${model.name} model, it is equal to`;
+  element("volatilityFormula").innerHTML = VOLATILITY_FORMULAS[input.model];
+  drawChart(element("volatilityChart"), { time: summary.time, format: percent,
+    lines: [{ name: "Theoretical volatility", values: summary.volatility.theoretical, color: "var(--series-3)" },
+            { name: "Volatility of the scenarios", values: summary.volatility.simulated, color: "var(--series-2)", dash: "6 5" }] });
+}
+
+// Number of decimals that keeps the labels of the axis apart
+function numberFormat(values) {
+  const range = Math.max(...values) - Math.min(...values);
+  const decimals = range < 0.05 ? 4 : range < 0.5 ? 3 : 2;
+  return value => value < 10000 ? value.toFixed(decimals) : value < 1e12 ? value.toLocaleString("en", { notation: "compact" }) : value.toExponential(0);
+}
+
+// ---- Charts ----
+
+function niceTicks(low, high, count) {
+  const raw = (high - low) / count || 1;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map(factor => factor * power).find(size => size >= raw);
+  const ticks = [];
+  for (let i = Math.floor(low / step + 1e-9); ticks.length === 0 || ticks.at(-1) < high - step * 1e-9; i++) ticks.push(i * step);
+  return ticks;
+}
+
+function drawChart(container, { time, lines, band, examples = [], format }) {
+  const width = 720, height = 300, left = 56, right = 12, top = 10, bottom = 40;
+  // Example scenarios can leave the chart at the top, so that an extreme one does not flatten the others
+  const all = [...lines.flatMap(line => line.values), ...(band ? [...band.low, ...band.high] : [])];
+  const low = Math.min(...all), high = Math.max(...all);
+  const margin = Math.max(0, 0.0005 - (high - low)) / 2; // Keeps rounding errors from filling the chart
+  const yTicks = niceTicks(low - margin, high + margin, 5);
+  const xTicks = niceTicks(0, time.at(-1), 5).filter(tick => tick <= time.at(-1));
+  const x = value => left + value / time.at(-1) * (width - left - right);
+  const y = value => height - bottom - (value - yTicks[0]) / (yTicks.at(-1) - yTicks[0]) * (height - top - bottom);
+  const path = values => "M" + values.map((value, i) => `${x(time[i]).toFixed(1)},${y(value).toFixed(1)}`).join("L");
+  const clip = container.id + "Clip";
+  const series = [...lines.map(line => [line.name, line.values]), ...(band ? [["5% of scenarios below", band.low], ["5% of scenarios above", band.high]] : [])];
+
+  container.innerHTML = `
+    <div class="legend">
+      ${lines.map(line => `<span><i style="background:${line.color}"></i>${line.name}</span>`).join("")}
+      ${band ? `<span><i class="area" style="background:var(--series-1)"></i>${band.name}</span>` : ""}
+      ${examples.length ? `<span><i style="background:var(--example)"></i>First ${examples.length} scenarios</span>` : ""}
+    </div>
+    <div class="chart">
+      <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Line chart. The values are in the table below.">
+        <clipPath id="${clip}"><rect x="${left}" y="${top}" width="${width - left - right}" height="${height - top - bottom}"/></clipPath>
+        ${yTicks.map(tick => `<line x1="${left}" x2="${width - right}" y1="${y(tick)}" y2="${y(tick)}" stroke="var(--line)"/>
+          <text x="${left - 8}" y="${y(tick) + 4}" text-anchor="end">${format(tick)}</text>`).join("")}
+        ${xTicks.map(tick => `<text x="${x(tick)}" y="${height - bottom + 18}" text-anchor="middle">${tick}</text>`).join("")}
+        <text x="${(left + width - right) / 2}" y="${height - 4}" text-anchor="middle">Years</text>
+        <g clip-path="url(#${clip})" fill="none" stroke-linejoin="round">
+          ${band ? `<path d="${path(band.low)}L${band.high.map((value, i) => `${x(time[i])},${y(value)}`).reverse().join("L")}Z" fill="var(--series-1)" opacity=".15"/>` : ""}
+          ${examples.map(values => `<path d="${path(values)}" stroke="var(--example)"/>`).join("")}
+          ${lines.map(line => `<path d="${path(line.values)}" stroke="${line.color}" stroke-width="2" stroke-dasharray="${line.dash ?? ""}"/>`).join("")}
+        </g>
+        <line class="cursor" y1="${top}" y2="${height - bottom}" stroke="var(--muted)" visibility="hidden"/>
+      </svg>
+      <div class="tooltip" hidden></div>
+    </div>
+    <details><summary>Show as a table</summary><div class="table"><table>
+      <tr><th>Year</th>${series.map(([name]) => `<th>${name}</th>`).join("")}</tr>
+      ${time.map((t, i) => `<tr><td>${t.toFixed(2)}</td>${series.map(([, values]) => `<td>${format(values[i])}</td>`).join("")}</tr>`).join("")}
+    </table></div></details>`;
+
+  const svg = container.querySelector("svg"), cursor = container.querySelector(".cursor"), tooltip = container.querySelector(".tooltip");
+  svg.onpointermove = event => {
+    const box = svg.getBoundingClientRect();
+    const target = ((event.clientX - box.left) / box.width * width - left) / (width - left - right) * time.at(-1);
+    const i = time.reduce((best, t, k) => Math.abs(t - target) < Math.abs(time[best] - target) ? k : best, 0);
+    const position = x(time[i]);
+    cursor.setAttribute("x1", position);
+    cursor.setAttribute("x2", position);
+    cursor.setAttribute("visibility", "visible");
+    tooltip.hidden = false;
+    tooltip.innerHTML = `<strong>Year ${time[i].toFixed(2)}</strong><br>` + series.map(([name, values]) => `${name}: ${format(values[i])}`).join("<br>");
+    const pixels = position / width * box.width;
+    tooltip.style.left = (pixels < box.width / 2 ? pixels + 12 : pixels - tooltip.offsetWidth - 12) + "px";
+  };
+  svg.onpointerleave = () => { cursor.setAttribute("visibility", "hidden"); tooltip.hidden = true; };
+}
+
+startPython();
+</script>
+</body>
+</html>
