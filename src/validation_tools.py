@@ -42,7 +42,7 @@ class TestResult:
     limit: float
     unit: str
     location: str
-    status: str                                   # PASS, FAIL, WARNING or INFO
+    status: str                                   # PASS, FAIL, WARNING, INFO or SKIPPED
     name: str = ""                                # Title of the test
     chart: dict = field(default_factory=dict)     # Data for the chart of the test
     table: pd.DataFrame | None = None             # Table shown below the result

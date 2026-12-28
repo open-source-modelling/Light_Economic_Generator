@@ -25,7 +25,6 @@ def read_model_input(asset_id: int)->list:
     param_raw = read_parameters()
 
     selected_param_file = param_raw["selected_param_file"][asset_id]
-    selected_curves_file = param_raw["selected_curves_file"][asset_id]
     country = param_raw["Country"][asset_id]
 
     run_type = param_raw["model"][asset_id]
@@ -54,8 +53,6 @@ def read_model_input(asset_id: int)->list:
     relevant_positions = pd.notna(maturities_country_raw.values)
     maturities_country = maturities_country_raw.iloc[relevant_positions]
     calibration_vector = param_country_raw.iloc[relevant_positions]
-    curve_raw = pd.read_csv(os.path.join(DATA_FOLDER, selected_curves_file), sep=',',index_col=0)
-    curve_country = curve_raw.loc[:,country]
 
     # Curve related parameters
     target_maturities = np.transpose(np.array(maturities_country.values))
@@ -79,7 +76,8 @@ def validate_model_input(param_raw: pd.DataFrame) -> None:
      - the numeric parameters used by the model of the run are valid (see the column
        "Used by" in the README),
      - the seed is blank or a whole number of at least 0,
-     - the input files exist in the folder "data" and contain the country,
+     - the input files exist in the folder "data" and contain the country (the curves file is
+       optional, so it is only checked if there is a file name),
      - all runs have the same time grid, because they are written into one table.
     Runs with the same seed use the same random numbers, so their scenarios are not
     independent. This is allowed, but gives a warning.
@@ -91,7 +89,7 @@ def validate_model_input(param_raw: pd.DataFrame) -> None:
         ValueError: if any run specification is not valid.
     """
     required_columns = ["model", "Type", "NoOfPaths", "NoOfSteps", "T", "a", "sigma", "epsilon", "Country",
-                        "selected_param_file", "selected_curves_file", "mu", "gamma"]
+                        "selected_param_file", "mu", "gamma"]
     missing_columns = [column for column in required_columns if column not in param_raw.columns]
     if missing_columns:
         raise ValueError("Parameters.csv is missing the columns: " + ", ".join(missing_columns))
@@ -162,8 +160,10 @@ def validate_model_input(param_raw: pd.DataFrame) -> None:
         if pd.isna(country):
             errors.append(f"Run {run_id}: Country is blank")
         for file_column in ["selected_param_file", "selected_curves_file"]:
-            file_name = run[file_column]
+            file_name = run.get(file_column)
             if pd.isna(file_name):
+                if file_column == "selected_curves_file":
+                    continue # Only the validation report uses this file
                 errors.append(f"Run {run_id}: {file_column} is blank")
                 continue
             file_name = str(file_name)

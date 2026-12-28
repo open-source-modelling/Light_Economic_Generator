@@ -53,7 +53,7 @@ def eiopa_curves():
     # Pairs of EIOPA files used in Parameters.csv, with every country of the published curves
     parameters = pd.read_csv(os.path.join(read_input.DATA_FOLDER, "Parameters.csv"), index_col=0)
     curves = []
-    for param_file, curves_file in parameters[["selected_param_file", "selected_curves_file"]].drop_duplicates().values:
+    for param_file, curves_file in parameters[["selected_param_file", "selected_curves_file"]].dropna().drop_duplicates().values:
         countries = pd.read_csv(os.path.join(read_input.DATA_FOLDER, curves_file), index_col=0, nrows=0).columns
         curves += [pytest.param(param_file, curves_file, country, id=f"{curves_file}:{country}") for country in countries]
     return curves

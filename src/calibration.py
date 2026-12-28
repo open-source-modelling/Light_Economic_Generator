@@ -11,6 +11,7 @@ import pandas as pd
 from numpy import ndarray
 import read_input
 from closed_formulas import calculate_duration
+from validation_tools import SPOT_RATE_MAX_BPS
 
 HISTORY_FILE = "Curves_history_no_VA.csv"
 
@@ -68,14 +69,15 @@ def read_curve_history(country: str) -> pd.DataFrame:
     return history
 
 
-def find_curve_month(history: pd.DataFrame, published_curve: pd.Series) -> pd.Period | None:
+def find_curve_month(history: pd.DataFrame, spot_rates: pd.Series) -> pd.Period | None:
     """
     The curve files do not contain their date. This function finds the month in which EIOPA published
     the curve of the run, by comparing its spot rates with the history. None if there is no such month.
+    The spot rates of the run may be calculated from the parameter file, and EIOPA rounds the published ones to 0.1 bps.
     """
-    maturities = [maturity for maturity in history.columns if maturity in published_curve.index]
-    difference = np.abs(history[maturities] - published_curve[maturities].astype(float).to_numpy()).max(axis=1)
-    matches = history.index[difference < 1e-6]
+    maturities = [maturity for maturity in history.columns if maturity in spot_rates.index]
+    difference = np.abs(history[maturities] - spot_rates[maturities].astype(float).to_numpy()).max(axis=1)
+    matches = history.index[difference * 1e4 < SPOT_RATE_MAX_BPS]
     return matches[-1] if len(matches) > 0 else None
 
 
@@ -154,7 +156,7 @@ def resample_fit(changes: ndarray, maturities: ndarray, mean_reversion_rates: nd
     return np.percentile(a, [5, 95]), np.percentile(sigma, [5, 95])
 
 
-def calibrate_hull_white(name: str, country: str, published_curve: pd.Series, last_liquid_point: float,
+def calibrate_hull_white(name: str, country: str, spot_rates: pd.Series, last_liquid_point: float,
                          years: int = 5, end: str | None = None, fixed_a: float | None = None) -> Calibration:
     """
     Estimates a and sigma of one Hull-White run from the monthly changes of the EIOPA curve.
@@ -162,7 +164,7 @@ def calibrate_hull_white(name: str, country: str, published_curve: pd.Series, la
     Args:
         name (str): name of the run, Ex. "HW-11".
         country (str): country of the run.
-        published_curve (Series): spot rates of the run, indexed by maturity.
+        spot_rates (Series): spot rates of the run, indexed by maturity.
         last_liquid_point (float): longest maturity with market data. Longer rates are extrapolated
             towards the ultimate forward rate, so their changes are not used.
         years (int): length of the history.
@@ -171,7 +173,7 @@ def calibrate_hull_white(name: str, country: str, published_curve: pd.Series, la
     """
     warnings = []
     history = read_curve_history(country)
-    curve_month = find_curve_month(history, published_curve)
+    curve_month = find_curve_month(history, spot_rates)
     if end is not None:
         try:
             last_month = pd.Period(datetime.strptime(end, "%Y-%m"), freq="M")

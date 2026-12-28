@@ -36,7 +36,7 @@ cd Light_Economic_Generator
 
 Without git, use Code > Download ZIP on the GitHub page.
 
-2. Install the Python packages. The generator only needs `numpy` and `pandas`. The other packages in `requirements.txt` are for the validation and calibration reports (`matplotlib`), the tests and the validation notebooks. LEG is tested with Python 3.11 to 3.14.
+2. Install the Python packages. The generator only needs `numpy` and `pandas`. The other packages in `requirements.txt` are for the validation and calibration reports (`matplotlib`), the [import of EIOPA releases](#using-another-date) (`openpyxl`), the tests and the validation notebooks. LEG is tested with Python 3.11 to 3.14.
 
 ```
 pip install -r requirements.txt
@@ -79,7 +79,7 @@ The stochastic scenarios are available in two modalities, as an index (I) or as 
 
 ## Input
 
-Each row of `data/Parameters.csv` specifies one run. The input files it refers to (`selected_param_file` and `selected_curves_file`) are also stored in the folder `data`, and are given by their file name only. The example input:
+Each row of `data/Parameters.csv` specifies one run. The input files it refers to (`selected_param_file` and `selected_curves_file`) are also stored in the folder `data`, and are given by their file name only. To build these files from a monthly EIOPA release, see [Using another date](#using-another-date). The example input:
 
 | Calibration_ID | model | Type | NoOfPaths | NoOfSteps | T | a | sigma | epsilon | Country | selected_param_file | selected_curves_file | mu | gamma | seed |
 |--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|
@@ -100,14 +100,20 @@ Each row of `data/Parameters.csv` specifies one run. The input files it refers t
 | `epsilon` | Step size for the finite difference approximation of the instantaneous forward rate. Must be between 0.000001 and 0.1. For HW, it only affects the short rate, which is not part of the output. | HW, V |
 | `Country` | EIOPA curve to use. Must match a column name in the curve files. See the [appendix](#appendix-countries-and-other-eiopa-data) for the available countries. | All |
 | `selected_param_file` | Smith-Wilson calibration published by EIOPA (observed maturities, calibration vector, UFR, alpha). | All |
-| `selected_curves_file` | Spot rates published by EIOPA. | All |
+| `selected_curves_file` | Optional. Spot rates published by EIOPA, to check the parameter file. See the explanation below. | Validation |
 | `mu` | Long-term mean of the short rate. | V |
 | `gamma` | Mean reversion speed. | V |
 | `seed` | Seed of the random number generator. The same seed gives the same scenarios in every run. If blank, the scenarios are different in every run. Give each row its own seed: rows with the same seed and the same number of paths and steps use the same random numbers. | All |
 
+The generator calculates the curve from `selected_param_file` alone, so the scenarios are the same with and without `selected_curves_file`. The spot rates are only used to check that this curve is equal to the published one. You can therefore leave the column blank:
+
+ - With the option `--validate`, the test "Published EIOPA curve" is then skipped. The report shows this, and all other tests still run.
+ - Without this test, an error in a parameter file that was prepared by hand can stay unnoticed. The command `src/import_eiopa.py` does the same check when it builds the files.
+ - The validation notebooks always need the file.
+
 `Parameters.csv` must have commas between the columns and a point as the decimal separator. A file with semicolons, as Excel saves it under many European regional settings, gives an error. Empty rows are ignored.
 
-Before the first simulation starts, the generator checks every row of `Parameters.csv` and stops with a single error that lists all the problems found, for example an unknown model or output type, a parameter outside its valid range, a missing input file or a country that is not in the input files. Only the parameters used by the model of a row are checked (column "Used by"). All rows must have the same `T` and `NoOfSteps`, because they are written into one table. Rows with the same seed give a warning.
+Before the first simulation starts, the generator checks every row of `Parameters.csv` and stops with a single error that lists all the problems found, for example an unknown model or output type, a parameter outside its valid range, a missing input file or a country that is not in the input files. A blank `selected_curves_file` is allowed, but a file name that is entered is checked. Only the parameters used by the model of a row are checked (column "Used by"). All rows must have the same `T` and `NoOfSteps`, because they are written into one table. Rows with the same seed give a warning.
 
 ## Output
 
@@ -127,7 +133,7 @@ The report reads like a textbook. It starts with the overall result and an overv
 
 | Chapter | What is tested |
 |--|--|
-| Term structure | Published EIOPA spot rates, $P(0,0) = 1$, convergence to the ultimate forward rate, the step size `epsilon` (HW, V), and the curve that follows from the Vasicek parameters, which differs from the input curve by design. |
+| Term structure | Published EIOPA spot rates (skipped without `selected_curves_file`), $P(0,0) = 1$, convergence to the ultimate forward rate, the step size `epsilon` (HW, V), and the curve that follows from the Vasicek parameters, which differs from the input curve by design. |
 | Without volatility | With $\sigma = 0$, the scenarios and the short rate are equal to the closed form, and bonds that are reinvested at maturity earn the risk-free rate. |
 | Random numbers | Mean, variance, skewness, kurtosis, normal distribution, and independence over time, between scenarios and between runs. |
 | Distribution | Mean, variance, normal distribution and percentiles of the short rate, the discount factor and the index, the mean reversion, and the covariance of the short rate and the discount factor. |
@@ -153,7 +159,7 @@ python src/calibrate.py
 
 This takes a few seconds. It estimates the parameters for every `HW` row of `Parameters.csv`, prints them, and writes a report to `output/calibration_report.html`. `Parameters.csv` is not changed: to use the suggested values, enter them yourself.
 
-In the model, the spot rate with maturity $\tau$ has the yearly volatility $\sigma (1 - e^{-a \tau}) / (a \tau)$. The calibration calculates the observed volatility from the monthly changes of the published spot rates, and chooses `a` and `sigma` so that the formula is as close as possible to it. It uses maturities from 5 years up to the last maturity with market data. By default, the history covers the 5 years up to the date of the curve of the run.
+In the model, the spot rate with maturity $\tau$ has the yearly volatility $\sigma (1 - e^{-a \tau}) / (a \tau)$. The calibration calculates the observed volatility from the monthly changes of the published spot rates, and chooses `a` and `sigma` so that the formula is as close as possible to it. It uses maturities from 5 years up to the last maturity with market data. By default, the history covers the 5 years up to the date of the curve of the run. The command finds this date by comparing the spot rates, calculated from `selected_param_file`, with the history.
 
 | Option | Description |
 |--|--|
@@ -175,6 +181,7 @@ Light_Economic_Generator/
 ├── src/                              Model code and the script that runs the generator
 │   ├── main.py                           Runs all rows of Parameters.csv and writes the output
 │   ├── read_input.py                     Reads Parameters.csv and the EIOPA input files
+│   ├── import_eiopa.py                   Script that builds the EIOPA input files from a monthly release
 │   ├── term_structure.py                 Smith-Wilson term structure and forward rates
 │   ├── black_scholes.py                  Black-Scholes equity index
 │   ├── integral_variance.py              Variance of the integrated short rate (Hull-White and Vasicek)
@@ -202,6 +209,7 @@ Light_Economic_Generator/
 │   ├── test_small_mean_reversion.py
 │   ├── test_seed.py
 │   ├── test_input_validation.py
+│   ├── test_import_eiopa.py
 │   ├── test_main.py
 │   ├── test_validation.py
 │   ├── test_calibration.py
@@ -209,7 +217,7 @@ Light_Economic_Generator/
 ├── data/                             Input files
 │   ├── Parameters.csv                    Run specifications
 │   ├── Param_no_VA.csv                   Smith-Wilson calibration published by EIOPA
-│   ├── Curves_no_VA.csv                  Spot rates published by EIOPA
+│   ├── Curves_no_VA.csv                  Spot rates published by EIOPA (optional)
 │   └── Curves_history_no_VA.csv          Past EIOPA spot rates, used by the calibration
 ├── output/                           Generated scenarios and reports (created by the generator, not in git)
 ├── images/                           Logo used in this README
@@ -313,7 +321,8 @@ The unit tests are in the folder `unit_tests`:
  - `test_input_validation.py` contains the unit tests for reading `Parameters.csv` and its checks before the first simulation, and for the check of the output type.
  - `test_validation.py` contains the unit tests for the validation report: correct scenarios pass, scenarios with a deliberate error (for example a volatility 5% too high or a drift 1 bp too high) fail, and the report does not change the scenarios.
  - `test_calibration.py` contains the unit tests for the Hull-White calibration: known parameters are recovered from exact volatilities and from simulated scenarios, the history file contains the published curves, and unusual data gives a warning.
- - `test_main.py` runs the whole generator with a small number of scenarios and checks that the output file contains all runs. It also checks that an output file that cannot be written gives an error before the first simulation.
+ - `test_import_eiopa.py` contains the unit tests for the import of an EIOPA release: a small release made from the example files gives back the same values, and a release with a wrong or missing value is not imported.
+ - `test_main.py` runs the whole generator with a small number of scenarios and checks that the output file contains all runs, and that the scenarios are the same without `selected_curves_file`. It also checks that an output file that cannot be written gives an error before the first simulation.
 
 Besides a flat curve, the tests use a non-flat curve with closed-form forward rates (Nelson-Siegel, defined in `conftest.py`). On a flat curve, the forward rate is equal to the spot rate and its derivative is 0, which would hide errors in both.
 
@@ -341,9 +350,37 @@ The notebooks:
 
 The example files contain these curves: Euro, Austria, Belgium, Bulgaria, Croatia, Cyprus, Czech Republic, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Iceland, Ireland, Italy, Latvia, Liechtenstein, Lithuania, Luxembourg, Malta, Netherlands, Norway, Poland, Portugal, Romania, Russia, Slovakia, Slovenia, Spain, Sweden, Switzerland, United Kingdom, Australia, Brazil, Canada, Chile, China, Colombia, Hong Kong, India, Japan, Malaysia, Mexico, New Zealand, Singapore, South Africa, South Korea, Taiwan, Thailand, Turkey, United States.
 
-To use another date, download the monthly release from the [EIOPA website](https://www.eiopa.europa.eu/tools-and-data/risk-free-interest-rate-term-structures_en). Two of its Excel files are needed, `..._Term_Structures.xlsx` and `..._Qb_SW.xlsx`. Prepare two csv files in the folder `data`. They only need the countries that you use, for example Slovenia:
+### Using another date
 
-1. The curves file has the maturities 1 to 150 and the spot rates from the sheet `RFR_spot_no_VA`:
+EIOPA publishes new curves every month. The command `src/import_eiopa.py` builds the two input files from a release:
+
+1. Download the monthly release from the [EIOPA website](https://www.eiopa.europa.eu/tools-and-data/risk-free-interest-rate-term-structures_en). It is a zip file, which does not have to be extracted.
+
+2. Run the command with the path of the zip file, for example:
+
+```
+python src/import_eiopa.py EIOPA_RFR_20260630.zip
+```
+
+3. Enter the two file names that the command prints, and the country, in `Parameters.csv`:
+
+```
+Imported and checked 41 curves. To use them, enter these values in Parameters.csv:
+  selected_param_file:  Param_20260630_no_VA.csv
+  selected_curves_file: Curves_20260630_no_VA.csv
+```
+
+The files are written to the folder `data` and contain all countries of the release. If they already exist, they are replaced. `Parameters.csv` is not changed. For the curves with the volatility adjustment, add the option `--va`. The files then end with `with_VA`.
+
+Before the files are written, the command calculates the spot rates of every country from the parameters, and compares them with the published spot rates. If the difference is 0.1 bps or more for any country, it stops with an error and writes no files.
+
+EIOPA now uses the name Czechia. The command writes Czech Republic, as in the example files and in the history of the calibration. Newer releases do not contain all the countries listed above.
+
+### Layout of the input files
+
+The two files can also be prepared by hand. They only need the countries that you use. The data is in two Excel files of the release, `..._Term_Structures.xlsx` and `..._Qb_SW.xlsx`. For Slovenia, the files look like this:
+
+1. The curves file, which is [optional](#input), has the maturities 1 to 150 and the spot rates from the sheet `RFR_spot_no_VA`:
 
 ```
 Country,Slovenia
@@ -366,7 +403,5 @@ CRA,,10
 2,2,0.3994243090634788
 ...
 ```
-
-3. Enter the two file names and the country in `Parameters.csv`.
 
 For curves with the volatility adjustment, use the sheets `RFR_spot_with_VA` and `SW_Qb_with_VA`. In Excel, set the number format to General before saving as csv, because Excel saves the numbers as they are displayed.

@@ -54,6 +54,23 @@ def test_history_contains_the_published_curves():
     for country in curves.columns:
         assert find_curve_month(read_curve_history(country), curves[country]) == pd.Period("2023-03"), country
 
+def test_curve_month_is_found_with_calculated_spot_rates(data_folder, monkeypatch, tmp_path):
+    # The command calculates the spot rates from the parameter file, for every country of the example files
+    monkeypatch.setattr(calibrate, "REPOSITORY_ROOT", str(tmp_path))
+    monkeypatch.setattr(calibrate, "write_calibration_report", lambda *arguments: None)
+    months = {}
+    def find_month(name, country, spot_rates, *arguments):
+        months[country] = str(find_curve_month(read_curve_history(country), spot_rates))
+        return calibrate_hull_white(name, "Slovenia", read_published_curves()["Slovenia"], 20)
+    monkeypatch.setattr(calibrate, "calibrate_hull_white", find_month)
+    parameters = pd.read_csv(data_folder / "Parameters.csv", index_col=0).loc[[11]].drop(columns="selected_curves_file")
+    countries = list(read_published_curves().columns)
+    parameters = pd.concat([parameters.assign(Country=country, seed=i) for i, country in enumerate(countries)])
+    parameters.index = pd.RangeIndex(len(countries), name="Calibration_ID")
+    parameters.to_csv(data_folder / "Parameters.csv")
+    calibrate.main()
+    assert months == {country: "2023-03" for country in countries}
+
 def test_change_over_a_missing_month_is_left_out():
     history = pd.DataFrame({10: [0.01, 0.02, 0.05, 0.06]}, index=pd.PeriodIndex(["2020-01", "2020-02", "2020-04", "2020-05"], freq="M"))
     changes = calculate_monthly_changes(history)

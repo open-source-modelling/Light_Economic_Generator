@@ -234,6 +234,18 @@ def test_report_is_optional_and_does_not_change_the_scenarios(small_run, tmp_pat
     # Every test has a section, except the forward return: with 12 time steps, there is only one bond maturity
     assert page.count("<div class=\"label\">Background</div>") == len(ALL_TESTS) - 1
 
+def test_report_without_curves_file(small_run, data_folder, tmp_path):
+    # The comparison with the published curve is skipped, and all other tests still run
+    pytest.importorskip("matplotlib")
+    small_run(1000, [1, 2, 3])
+    parameters = pd.read_csv(data_folder / "Parameters.csv", index_col=0)
+    parameters.loc[[11, 22], "selected_curves_file"] = np.nan
+    parameters.to_csv(data_folder / "Parameters.csv")
+    main.main(validate=True)
+    page = (tmp_path / "output" / "validation_report.html").read_text(encoding="utf-8")
+    assert "All tests passed" in page and "0 warnings, 2 skipped" in page
+    assert page.count("no selected_curves_file") == 2
+
 def test_report_shows_the_seed_of_a_run_without_seed(small_run, tmp_path, monkeypatch):
     validation_report = pytest.importorskip("validation_report")
     small_run(200, [1, np.nan, 3])

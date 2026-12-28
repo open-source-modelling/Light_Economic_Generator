@@ -37,9 +37,13 @@ def check_published_curve(run: Run) -> TestResult:
 
     Test
         The spot rate is calculated for every published maturity and compared with the file from EIOPA. The
-        difference must be below 0.1 bps, because EIOPA rounds the rates to 0.1 bps.
+        difference must be below 0.1 bps, because EIOPA rounds the rates to 0.1 bps. Without a file in the column
+        `selected_curves_file`, the test is skipped.
     """
-    published = pd.read_csv(os.path.join(read_input.DATA_FOLDER, run.row["selected_curves_file"]), index_col=0)[run.row["Country"]]
+    curves_file = run.row.get("selected_curves_file")
+    if pd.isna(curves_file):
+        return TestResult(np.nan, SPOT_RATE_MAX_BPS, "bps", "no selected_curves_file", "SKIPPED")
+    published = pd.read_csv(os.path.join(read_input.DATA_FOLDER, curves_file), index_col=0)[run.row["Country"]]
     maturities, published = published.index.to_numpy(dtype=float), published.to_numpy(dtype=float)
     c = run.curve_parameters
     spot_rates = smith_wilson_extrapolate_yield_curve(maturities, c["target_maturities"], c["calibration_vector"], c["ultimate_forward_rate"], c["convergence_speed"])

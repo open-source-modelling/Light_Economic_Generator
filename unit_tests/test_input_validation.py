@@ -44,7 +44,8 @@ def test_example_input_is_valid(parameters):
     (11, "Country", "Slovenija", "Run 11: Country 'Slovenija' is not in Param_no_VA.csv. Did you mean 'Slovenia'?"),
     (11, "Country", np.nan, "Run 11: Country is blank"),
     (11, "selected_param_file", "Param_2023.csv", "Run 11: selected_param_file 'Param_2023.csv' was not found in the folder data"),
-    (11, "selected_curves_file", np.nan, "Run 11: selected_curves_file is blank"),
+    (11, "selected_param_file", np.nan, "Run 11: selected_param_file is blank"),
+    (11, "selected_curves_file", "Curves_2023.csv", "Run 11: selected_curves_file 'Curves_2023.csv' was not found in the folder data"),
 ])
 def test_invalid_value(parameters, run_id, column, value, message):
     parameters.loc[run_id, column] = value
@@ -91,6 +92,12 @@ def test_blank_seed_is_valid(parameters):
 
 def test_seed_column_is_optional(parameters):
     validate_model_input(parameters.drop(columns="seed"))
+
+def test_curves_file_is_optional(parameters):
+    # Blank for one run, or no column at all
+    parameters.loc[11, "selected_curves_file"] = np.nan
+    validate_model_input(parameters)
+    validate_model_input(parameters.drop(columns="selected_curves_file"))
 
 def test_missing_column(parameters):
     with pytest.raises(ValueError, match="Parameters.csv is missing the columns: gamma"):

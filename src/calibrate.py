@@ -1,8 +1,9 @@
 import os
 import argparse
+import numpy as np
 import pandas as pd
-import read_input
 from read_input import read_parameters, read_model_input, validate_model_input, REPOSITORY_ROOT
+from term_structure import smith_wilson_extrapolate_yield_curve
 from calibration import calibrate_hull_white
 from calibration_report import write_calibration_report
 
@@ -31,9 +32,11 @@ def main(years: int = 5, end: str | None = None, fixed_a: float | None = None) -
     for run_id in run_ids:
         [modeling_parameters, curve_parameters] = read_model_input(run_id)
         country = param_raw["Country"][run_id]
-        curves = pd.read_csv(os.path.join(read_input.DATA_FOLDER, param_raw["selected_curves_file"][run_id]), index_col=0)
+        maturities = np.arange(1, 151)
+        spot_rates = smith_wilson_extrapolate_yield_curve(maturities, curve_parameters["target_maturities"], curve_parameters["calibration_vector"],
+                                                          curve_parameters["ultimate_forward_rate"], curve_parameters["convergence_speed"])
         # The Smith-Wilson calibration ends at the last maturity with market data
-        calibration = calibrate_hull_white(f"HW-{run_id}", country, curves[country], max(curve_parameters["target_maturities"]), years, end, fixed_a)
+        calibration = calibrate_hull_white(f"HW-{run_id}", country, pd.Series(spot_rates, index=maturities), max(curve_parameters["target_maturities"]), years, end, fixed_a)
         calibrations.append(calibration)
         model_inputs.append([modeling_parameters, curve_parameters])
 

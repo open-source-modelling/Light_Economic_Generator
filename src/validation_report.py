@@ -51,7 +51,7 @@ Every test compares the scenarios with a value that is known from theory. It loo
 
 A correct model can still fail now and then, because each test looks at many values. With 100 scenarios, this happens in about 1 of 100 runs. If a test fails, repeat the run with another seed and more scenarios. An error in the model fails again, bad luck does not.
 
-A **warning** means that the noise is so large that the tests can miss errors. **Info** is a result without a limit.
+A **warning** means that the noise is so large that the tests can miss errors. **Info** is a result without a limit. **Skipped** means that the input for the test is missing.
 """
 
 NOT_VALIDATED = """
@@ -187,7 +187,8 @@ def write_result(results: dict) -> str:
     rows = []
     for name, result in results.items():
         has_limit = np.isfinite(result.limit)
-        rows.append([name, f"{result.value:.3g}", f"{result.limit:g}" if has_limit else "none", result.unit, result.location, write_status(result.status)])
+        value = "–" if result.status == "SKIPPED" else f"{result.value:.3g}"
+        rows.append([name, value, f"{result.limit:g}" if has_limit else "none", result.unit, result.location, write_status(result.status)])
     value_name = "Largest deviation" if any(np.isfinite(result.limit) for result in results.values()) else "Largest difference"
     parts = [write_table(["Run", value_name, "Limit", "Unit", "Where", "Result"], rows)]
 
@@ -261,6 +262,7 @@ def build_report(parameters: pd.DataFrame, results_per_run: dict, output_file: s
     verdict_text = {"FAIL": "At least one test failed. Do not use the scenarios before the cause is known.",
                     "WARNING": "No test failed, but the noise is too large for a reliable validation. Use more scenarios.",
                     "PASS": "All tests passed."}[verdict]
+    skipped = f', {count["SKIPPED"]} skipped' if count["SKIPPED"] else ""
     problems = [[name, links[result.name], result.location, write_status(result.status)] for name, result in all_results if result.status in ["FAIL", "WARNING"]]
     # The random deviations closest to their limit show where a run was unlucky, even if all tests passed
     closest = sorted([item for item in all_results if item[1].unit in ["standard errors", "KS statistic"]], key=lambda item: -item[1].value / item[1].limit)[:5]
@@ -268,7 +270,7 @@ def build_report(parameters: pd.DataFrame, results_per_run: dict, output_file: s
     versions = f"Python {platform.python_version()}, numpy {np.__version__}, pandas {pd.__version__}, matplotlib {matplotlib.__version__}"
 
     parts = [f'<h1>Validation report</h1><p class="small">Light Economic Generator, {datetime.now():%d %B %Y, %H:%M}</p>',
-             f'<p class="verdict {verdict}"><b>{STATUS_SYMBOLS[verdict]} {verdict}</b>: {verdict_text} {count["PASS"]} passed, {count["FAIL"]} failed, {count["WARNING"]} warnings.</p>']
+             f'<p class="verdict {verdict}"><b>{STATUS_SYMBOLS[verdict]} {verdict}</b>: {verdict_text} {count["PASS"]} passed, {count["FAIL"]} failed, {count["WARNING"]} warnings{skipped}.</p>']
     if problems:
         parts.append("<section><h3>Tests that need attention</h3>" + write_table(["Run", "Test", "Where", "Result"], problems) + "</section>")
     parts += ['<section><h3>Overview</h3><p>Each test has its own section with the background, the test and the result. Click on a test to go there.</p>',

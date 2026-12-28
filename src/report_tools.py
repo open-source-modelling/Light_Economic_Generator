@@ -13,7 +13,7 @@ from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
 
 BLUE, INK, GREY = "#257de0", "#191919", "#666666"
-STATUS_SYMBOLS = {"PASS": "✓", "FAIL": "✗", "WARNING": "!", "INFO": "i"}
+STATUS_SYMBOLS = {"PASS": "✓", "FAIL": "✗", "WARNING": "!", "INFO": "i", "SKIPPED": "–"}
 
 STYLE = """
 body { font-family: "Segoe UI", Arial, sans-serif; font-size: 16px; color: #191919; background: #ffffff; max-width: 860px; margin: 0 auto; padding: 24px; line-height: 1.6; }
@@ -25,7 +25,7 @@ code { background: #f3f3f3; padding: 1px 4px; border-radius: 3px; font-size: 14p
 table { border-collapse: collapse; font-size: 14px; width: 100%; } .scroll { overflow-x: auto; margin: 8px 0; }
 th, td { text-align: left; padding: 5px 9px; border-bottom: 1px solid #e7e7e7; vertical-align: top; } th { color: #666666; font-weight: 600; }
 td.number, th.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.status { font-weight: 600; white-space: nowrap; } .PASS { color: #006c10; } .FAIL { color: #c02a2b; } .WARNING { color: #8a5a00; } .INFO { color: #666666; }
+.status { font-weight: 600; white-space: nowrap; } .PASS { color: #006c10; } .FAIL { color: #c02a2b; } .WARNING { color: #8a5a00; } .INFO, .SKIPPED { color: #666666; }
 .verdict { font-size: 18px; border-left: 5px solid; padding: 8px 14px; background: #f9f9f9; }
 .overview td, .overview th { padding: 3px 9px; } .overview .chapter td { font-weight: 600; padding-top: 14px; }
 .small { font-size: 14px; color: #666666; overflow-wrap: anywhere; } .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; } .charts img { width: 100%; }
