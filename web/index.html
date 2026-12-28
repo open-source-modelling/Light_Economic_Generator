@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Light Economic Generator</title>
-<!-- Prototype. To open it, run "python -m http.server --bind 127.0.0.1 8000" in the root folder
+<!-- To open the page on your own computer, run "python -m http.server --bind 127.0.0.1 8000" in the root folder
      of the repository and go to http://localhost:8000/web/ -->
 <style>
   :root {
     color-scheme: light dark;
     --page: #f6f6f4; --surface: #ffffff; --text: #191919; --muted: #666666; --line: #e2e2df;
-    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --example: #b9b9b5; --error: #b42324;
+    --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --example: #b9b9b5; --error: #b42324; --link: #1b64be;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --page: #101010; --surface: #191919; --text: #efefef; --muted: #a3a3a3; --line: #333333;
-      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --example: #5c5c5c; --error: #ff8a8a;
+      --series-1: #338ced; --series-2: #e76624; --series-3: #00a888; --example: #5c5c5c; --error: #ff8a8a; --link: #6aabf1;
     }
   }
   * { box-sizing: border-box; }
@@ -55,6 +55,9 @@
   .table { max-height: 320px; overflow: auto; }
   table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
   th, td { text-align: right; padding: 4px 12px; border-bottom: 1px solid var(--line); }
+  a { color: var(--link); }
+  footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 20px; }
+  footer h2 { color: var(--text); }
   [hidden] { display: none !important; }
   @media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 </style>
@@ -77,7 +80,7 @@
 
       <label for="country">Country</label>
       <select id="country" disabled><option>Slovenia</option></select>
-      <small>EIOPA curve of 30 November 2026, without volatility adjustment.</small>
+      <small>From the EIOPA release published in December 2026, which describes the market conditions at the end of November 2026. Without volatility adjustment.</small>
 
       <label for="type">Output</label>
       <select id="type">
@@ -163,6 +166,21 @@
       </section>
     </div>
   </div>
+
+  <footer class="muted">
+    <h2>About this page</h2>
+    <p>The page runs the Python code of the
+       <a href="https://github.com/open-source-modelling/Light_Economic_Generator">Light Economic Generator</a>, an open-source project
+       under the <a href="https://github.com/open-source-modelling/Light_Economic_Generator/blob/main/LICENSE">MIT licence</a>.
+       The code comes without any warranty. The repository explains the models and their validation. To report a problem,
+       <a href="https://github.com/open-source-modelling/Light_Economic_Generator/issues">open an issue</a>.</p>
+    <p>Source of the curves: EIOPA - European Insurance and Occupational Pensions Authority,
+       <a href="https://eiopa.europa.eu/">https://eiopa.europa.eu/</a>.
+       The curves are from the monthly release published in December 2026, for the end of November 2026.
+       This page has been drafted using material downloaded from the EIOPA website. The curves were converted to another file format.
+       EIOPA does not endorse this publication, and is not liable for any infringement of copyright or other intellectual property rights,
+       or for any damage to third parties, caused by it.</p>
+  </footer>
 </main>
 
 <script>
