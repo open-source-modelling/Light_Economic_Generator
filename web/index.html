@@ -143,10 +143,8 @@
         <h2>Download</h2>
         <div class="downloads">
           <button id="downloadRun">Scenarios (run.csv)</button>
-          <button id="downloadParameters">Inputs (Parameters.csv)</button>
         </div>
         <p class="muted" id="downloadNote"></p>
-        <p class="muted">To repeat the run with the Python version, put Parameters.csv in its folder <code>data</code>.</p>
       </section>
       <section class="panel">
         <h2 id="scenarioTitle"></h2>
@@ -221,7 +219,7 @@ const VOLATILITY_FORMULAS = { HW: rateVolatility("<i>a</i>"), V: rateVolatility(
 
 // ---- Python ----
 
-let worker, pending, parametersOfRun;
+let worker, pending;
 
 function callPython(action, argument) {
   return new Promise((resolve, reject) => {
@@ -328,9 +326,7 @@ element("form").onsubmit = async event => {
   showStatus("Simulating …");
   const start = performance.now();
   try {
-    const parameters = writeParameters(input);
-    const summary = await simulate(parameters);
-    parametersOfRun = parameters;
+    const summary = await simulate(writeParameters(input));
     showResults(input, summary, values * BYTES_PER_VALUE / 1e6);
     showStatus(`Finished in ${((performance.now() - start) / 1000).toFixed(1)} seconds.`);
   } catch (error) {
@@ -350,7 +346,6 @@ function download(content, name) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
-element("downloadParameters").onclick = () => download(parametersOfRun, "Parameters.csv");
 element("downloadRun").onclick = async () => {
   setBusy(true);
   showStatus("Preparing run.csv …");

@@ -27,9 +27,9 @@ The term structure and all three models have unit tests, and all three models ha
 
 ## Run it in the browser
 
-The [web page of the generator](https://open-source-modelling.github.io/Light_Economic_Generator/) runs all three models without any installation. Choose a model, a country and the parameters, look at the charts, and download the scenarios (`run.csv`) and the inputs (`Parameters.csv`).
+The [web page of the generator](https://open-source-modelling.github.io/Light_Economic_Generator/) runs all three models without any installation. Choose a model, a country and the parameters, look at the charts, and download the scenarios (`run.csv`).
 
-The page runs the code in `src` inside the browser, with [Pyodide](https://pyodide.org), so the inputs stay on your computer. For the same `Parameters.csv`, its scenarios agree with those of the Python version to about 13 digits. A run can have up to 100000 scenarios with 600 time steps. This needs about 4 GB of memory, so use fewer scenarios on a small computer or a phone.
+The page runs the code in `src` inside the browser, with [Pyodide](https://pyodide.org), so the inputs stay on your computer. For the same inputs, its scenarios agree with those of the Python version to about 13 digits. A run can have up to 100000 scenarios with 600 time steps. This needs about 4 GB of memory, so use fewer scenarios on a small computer or a phone.
 
 To open the page from your own copy of the repository, run this command in the root folder and go to http://localhost:8000/web/:
 
