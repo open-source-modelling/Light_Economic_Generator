@@ -331,16 +331,18 @@ def check_noise_between_scenarios(run: Run) -> TestResult:
     Independence between scenarios
 
     Background
-        Every scenario is a separate random draw. The random numbers of scenario $i$ are therefore not correlated
-        with those of the next scenario.
+        Every scenario is a separate random draw. The shift to an average of exactly 0 links the $n$ scenarios
+        slightly: if one random number is above 0, the others must be a little below 0 on average.
 
-        $$\mathbb{E}[Z_i \, Z_{i+1}] = 0$$
+        $$\mathbb{E}[Z_i \, Z_{i+1}] = -\frac{1}{n-1}$$
 
     Test
-        The average product of neighbouring scenarios is divided by its standard error.
+        The average product of neighbouring scenarios is compared with this value and divided by its standard error.
     """
+    expected = -1 / (run.num_paths - 1)
     correlation = np.mean(run.noise[1:] * run.noise[:-1])
-    return compare(correlation * np.sqrt((run.num_paths - 1) * run.noise.shape[1]), Z_SCORE_MAX, "standard errors")
+    standard_error = 1 / np.sqrt((run.num_paths - 1) * run.noise.shape[1])
+    return compare((correlation - expected) / standard_error, Z_SCORE_MAX, "standard errors")
 
 
 def check_independent_runs(noise: dict) -> TestResult | None:
